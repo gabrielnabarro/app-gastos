@@ -49,11 +49,12 @@
           "microphonePermission": "Permite que $(PRODUCT_NAME) use el micrófono para registrar gastos por voz.",
           "enableBackgroundPlayback": false
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,
-      "reactCompiler": true
+      "reactCompiler": false
     },
     "extra": {
       "router": {},
