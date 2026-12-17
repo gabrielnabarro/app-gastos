@@ -41,7 +41,7 @@ const toLocalISODate = (d: Date) =>
     d.getDate(),
   ).padStart(2, "0")}`;
 
-function showAlert(title: string, message: string) {
+export function showAlert(title: string, message: string) {
   if (Platform.OS === "web" && typeof window !== "undefined") {
     window.alert(`${title}\n\n${message}`);
   } else {

@@ -1,7 +1,7 @@
 // src/app/(tabs)/_layout.tsx
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { useWindowDimensions } from "react-native";
+import { Platform, useWindowDimensions } from "react-native";
 import { DesktopMaxWidth } from "../../constants/theme";
 
 export default function TabsLayout() {
@@ -18,7 +18,9 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: "#1E293B",
           borderTopColor: "#334155",
-          paddingBottom: 5,
+          paddingTop: 6,
+          paddingBottom: Platform.OS === "web" ? 10 : 6,
+          ...(Platform.OS === "web" ? { height: 64 } : {}),
           ...(horizontalInset > 0
             ? { paddingHorizontal: horizontalInset }
             : {}),

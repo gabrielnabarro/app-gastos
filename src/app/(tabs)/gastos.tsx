@@ -3,7 +3,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Keyboard,
   Platform,
@@ -23,7 +22,11 @@ import ModalDetalleGasto from "../../components/ModalDetalleGasto";
 import ModalNuevoGasto from "../../components/ModalNuevoGasto";
 
 // 1. IMPORTAMOS NUESTRO CUSTOM HOOK Y SUS INTERFACES
-import { Category, useVoiceExpense } from "../../hooks/useVoiceExpense";
+import {
+  Category,
+  showAlert,
+  useVoiceExpense,
+} from "../../hooks/useVoiceExpense";
 
 interface Transaction {
   id: string;
@@ -140,7 +143,7 @@ export default function GastosScreen() {
         setSelectedCategoryId(categoriasRes.data[0].id);
       }
     } catch (error: any) {
-      Alert.alert("Error cargando datos", error.message);
+      showAlert("Error cargando datos", error.message);
     } finally {
       setLoading(false);
     }
@@ -196,7 +199,7 @@ export default function GastosScreen() {
 
   const agregarGasto = async () => {
     if (!description || !amount || !selectedCategoryId) {
-      Alert.alert(
+      showAlert(
         "Datos incompletos",
         "Por favor completa la descripción, monto y categoría.",
       );
@@ -239,7 +242,7 @@ export default function GastosScreen() {
       setModalNuevoVisible(false);
       Keyboard.dismiss();
     } catch (error: any) {
-      Alert.alert("Error al guardar", error.message);
+      showAlert("Error al guardar", error.message);
     }
   };
 
@@ -262,7 +265,7 @@ export default function GastosScreen() {
         prev.filter((gasto) => gasto.id !== gastoAEliminar),
       );
     } catch (error: any) {
-      Alert.alert("Error al eliminar", error.message);
+      showAlert("Error al eliminar", error.message);
     } finally {
       setModalEliminarVisible(false);
       setGastoAEliminar(null);
@@ -486,7 +489,7 @@ export default function GastosScreen() {
           style={styles.fab}
           onPress={() => {
             if (categorias.length === 0) {
-              Alert.alert(
+              showAlert(
                 "Atención",
                 "Debes crear categorías en tu base de datos primero.",
               );
