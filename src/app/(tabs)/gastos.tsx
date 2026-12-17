@@ -1,20 +1,23 @@
 // src/app/(tabs)/gastos.tsx
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   FlatList,
   Keyboard,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  View
+  useWindowDimensions,
+  View,
 } from "react-native";
 import { PieChart } from "react-native-gifted-charts";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../../supabase";
+import { DesktopMaxWidth } from "../../constants/theme";
 import ModalConfirmarEliminacion from "../../components/ModalConfirmarEliminacion";
 import ModalDetalleGasto from "../../components/ModalDetalleGasto";
 import ModalNuevoGasto from "../../components/ModalNuevoGasto";
@@ -70,6 +73,13 @@ const toLocalISODate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 export default function GastosScreen() {
+  const { width } = useWindowDimensions();
+  // En escritorio ubicamos los FAB fuera de la columna centrada (60px botón + 16px margen)
+  const fabRightOffset =
+    width > DesktopMaxWidth
+      ? Math.max(24, (width - DesktopMaxWidth) / 2 - 76)
+      : 24;
+
   const [listaGastos, setListaGastos] = useState<Transaction[]>([]);
   const [categorias, setCategorias] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,6 +106,9 @@ export default function GastosScreen() {
     startRecording,
     stopRecordingAndProcess,
   } = useVoiceExpense(categorias);
+
+  const webPressDownAt = useRef<number>(0);
+  const webStartedOnPressIn = useRef(false);
 
   useEffect(() => {
     cargarDatosIniciales();
@@ -145,6 +158,39 @@ export default function GastosScreen() {
       if (result.categoryId) setSelectedCategoryId(result.categoryId);
 
       setModalNuevoVisible(true);
+    }
+  };
+
+  const handleVoicePressIn = () => {
+    if (Platform.OS !== "web") {
+      startRecording();
+      return;
+    }
+
+    if (isRecordingUI) {
+      webStartedOnPressIn.current = false;
+      return;
+    }
+
+    webPressDownAt.current = Date.now();
+    webStartedOnPressIn.current = true;
+    startRecording();
+  };
+
+  const handleVoicePressOut = () => {
+    if (Platform.OS !== "web") {
+      handleStopRecording();
+      return;
+    }
+
+    if (!webStartedOnPressIn.current) {
+      handleStopRecording();
+      return;
+    }
+
+    // En web soporta tanto clic para iniciar/detener como mantener presionado >= 1.5s
+    if (isRecordingUI && Date.now() - webPressDownAt.current >= 1500) {
+      handleStopRecording();
     }
   };
 
@@ -399,18 +445,40 @@ export default function GastosScreen() {
         }
       />
 
-      <View style={styles.fabContainer}>
+      <View style={[styles.fabContainer, { right: fabRightOffset }]}>
+        {(isRecordingUI || isProcessingVoice) && (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.voiceStatusBadge,
+              isRecordingUI && styles.voiceStatusBadgeRecording,
+            ]}
+          >
+            <Text style={styles.voiceStatusText} numberOfLines={1}>
+              {isProcessingVoice
+                ? "Procesando audio..."
+                : Platform.OS === "web"
+                  ? "Grabando... Tocá ■ para enviar"
+                  : "Grabando..."}
+            </Text>
+          </View>
+        )}
+
         <TouchableOpacity
           style={[styles.fabVoice, isRecordingUI && styles.fabRecording]}
-          onPressIn={startRecording}
-          onPressOut={handleStopRecording}
+          onPressIn={handleVoicePressIn}
+          onPressOut={handleVoicePressOut}
           disabled={isProcessingVoice}
           activeOpacity={0.8}
         >
           {isProcessingVoice ? (
             <ActivityIndicator color="#FFF" size="small" />
           ) : (
-            <Ionicons name="mic" size={28} color="#FFF" />
+            <Ionicons
+              name={isRecordingUI ? "stop" : "mic"}
+              size={28}
+              color="#FFF"
+            />
           )}
         </TouchableOpacity>
 
@@ -471,7 +539,13 @@ export default function GastosScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#0F172A" },
   centerAll: { justifyContent: "center", alignItems: "center" },
-  listPadding: { padding: 20, paddingBottom: 100 },
+  listPadding: {
+    padding: 20,
+    paddingBottom: 100,
+    width: "100%",
+    maxWidth: DesktopMaxWidth,
+    alignSelf: "center",
+  },
   headerContainer: { marginBottom: 10 },
   headerTitle: {
     fontSize: 28,
@@ -591,6 +665,25 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
   },
   fabRecording: { backgroundColor: "#EF4444", transform: [{ scale: 1.1 }] },
+  voiceStatusBadge: {
+    position: "absolute",
+    right: 72,
+    top: 12,
+    backgroundColor: "#1E293B",
+    borderWidth: 1,
+    borderColor: "#334155",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  voiceStatusBadgeRecording: {
+    borderColor: "#EF4444",
+  },
+  voiceStatusText: {
+    color: "#F8FAFC",
+    fontSize: 13,
+    fontWeight: "600",
+  },
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.7)",

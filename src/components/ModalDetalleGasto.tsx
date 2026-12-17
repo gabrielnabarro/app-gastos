@@ -7,6 +7,7 @@ import {
     TouchableWithoutFeedback,
     View,
 } from "react-native";
+import { ModalMaxWidth } from "../constants/theme";
 
 // Definimos la estructura del gasto esperado
 export interface Transaction {
@@ -108,11 +109,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.7)",
     justifyContent: "center",
+    alignItems: "center",
     padding: 20,
   },
   modalContent: {
     backgroundColor: "#1E293B",
     width: "100%",
+    maxWidth: ModalMaxWidth,
     borderRadius: 24,
     padding: 24,
   },

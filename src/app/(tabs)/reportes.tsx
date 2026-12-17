@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { BarChart } from "react-native-gifted-charts";
 import { supabase } from "../../../supabase";
+import { DesktopMaxWidth, ModalMaxWidth } from "../../constants/theme";
 
 interface Transaction {
   id: string;
@@ -391,7 +392,13 @@ export default function ReportesScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#0F172A" },
   centerAll: { justifyContent: "center", alignItems: "center" },
-  scrollPadding: { padding: 20, paddingBottom: 40 },
+  scrollPadding: {
+    padding: 20,
+    paddingBottom: 40,
+    width: "100%",
+    maxWidth: DesktopMaxWidth,
+    alignSelf: "center",
+  },
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -463,6 +470,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.7)",
     justifyContent: "center",
+    alignItems: "center",
     padding: 20,
   },
   modalContent: {
@@ -470,6 +478,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     padding: 24,
     width: "100%",
+    maxWidth: ModalMaxWidth,
   },
   modalTitle: {
     fontSize: 22,

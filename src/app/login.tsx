@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { ModalMaxWidth } from "../constants/theme";
 import { supabase } from "../../supabase";
 
 export default function LoginScreen() {
@@ -57,8 +58,18 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0F172A", justifyContent: "center" },
-  formContainer: { padding: 24 },
+  container: {
+    flex: 1,
+    backgroundColor: "#0F172A",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  formContainer: {
+    padding: 24,
+    width: "100%",
+    maxWidth: ModalMaxWidth,
+    alignSelf: "center",
+  },
   title: {
     fontSize: 32,
     fontWeight: "bold",
