@@ -1,7 +1,10 @@
 import * as ExpoAudio from "expo-audio";
 import * as FileSystem from "expo-file-system";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Platform } from "react-native";
+import { Platform } from "react-native";
+import { showAlert } from "../utils/alert";
+
+export { showAlert };
 
 // 1. Sanitización de la API Key para evitar caracteres invisibles
 const GEMINI_API_KEY = (process.env.EXPO_PUBLIC_GEMINI_API_KEY || "")
@@ -40,14 +43,6 @@ const toLocalISODate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
     d.getDate(),
   ).padStart(2, "0")}`;
-
-export function showAlert(title: string, message: string) {
-  if (Platform.OS === "web" && typeof window !== "undefined") {
-    window.alert(`${title}\n\n${message}`);
-  } else {
-    Alert.alert(title, message);
-  }
-}
 
 function getSupportedWebMimeType(): string | undefined {
   if (typeof MediaRecorder === "undefined") return undefined;

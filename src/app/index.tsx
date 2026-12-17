@@ -3,6 +3,7 @@ import { Redirect } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { supabase } from "../../supabase"; // Ajusta la ruta si tu supabase.js está en la raíz
+import { isWebRecoveryUrl } from "../utils/auth";
 
 export default function IndexScreen() {
   const [session, setSession] = useState<any>(null);
@@ -29,6 +30,10 @@ export default function IndexScreen() {
         <ActivityIndicator size="large" color="#3B82F6" />
       </View>
     );
+  }
+
+  if (isWebRecoveryUrl()) {
+    return <Redirect href="/reset-password" />;
   }
 
   // Si no hay sesión, redirige al login; si la hay, va a las pestañas
