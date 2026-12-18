@@ -16,10 +16,10 @@ import {
 import { PieChart } from "react-native-gifted-charts";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../../supabase";
-import { DesktopMaxWidth } from "../../constants/theme";
 import ModalConfirmarEliminacion from "../../components/ModalConfirmarEliminacion";
 import ModalDetalleGasto from "../../components/ModalDetalleGasto";
 import ModalNuevoGasto from "../../components/ModalNuevoGasto";
+import { DesktopMaxWidth } from "../../constants/theme";
 
 // 1. IMPORTAMOS NUESTRO CUSTOM HOOK Y SUS INTERFACES
 import {
@@ -130,7 +130,8 @@ export default function GastosScreen() {
           .select("*, categories(name, icon)")
           .eq("user_id", user.id)
           .order("date", { ascending: false }),
-        supabase.from("categories").select("*").eq("user_id", user.id),
+        supabase.from("categories").select("*"),
+        // .eq("user_id", user.id),
       ]);
 
       if (transaccionesRes.error) throw transaccionesRes.error;
