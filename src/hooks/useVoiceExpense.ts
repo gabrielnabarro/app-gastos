@@ -473,10 +473,29 @@ Responde SOLO JSON válido: {"description":"texto","amount":numero,"date":"YYYY-
         throw new Error("No se pudo entender el monto. Intenta de nuevo.");
       }
 
-      const categoriaEncontrada = categorias.find(
-        (c) =>
-          c.name.toLowerCase() === String(gastoIA.category ?? "").toLowerCase(),
+      const normalizarCategoria = (valor: string) =>
+        valor
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .trim();
+
+      const categoriaHablada = normalizarCategoria(
+        String(gastoIA.category ?? ""),
       );
+      const categoriaEncontrada =
+        categorias.find(
+          (categoria) =>
+            normalizarCategoria(categoria.name) === categoriaHablada,
+        ) ??
+        categorias.find((categoria) => {
+          const nombre = normalizarCategoria(categoria.name);
+          return (
+            nombre.length > 2 &&
+            (categoriaHablada.includes(nombre) ||
+              nombre.includes(categoriaHablada))
+          );
+        });
 
       return {
         description: String(gastoIA.description ?? ""),

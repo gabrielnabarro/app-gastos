@@ -7,6 +7,7 @@ import {
   Modal,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   TouchableWithoutFeedback,
   View,
@@ -15,6 +16,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { BarChart } from "react-native-gifted-charts";
 import { supabase } from "../../../supabase";
 import { DesktopMaxWidth, ModalMaxWidth } from "../../constants/theme";
+import {
+  getMonthKey,
+  getMonthLabel,
+} from "../../utils/month";
 
 interface Transaction {
   id: string;
@@ -22,7 +27,14 @@ interface Transaction {
   amount: number;
   date: string;
   created_at: string; // <-- Agregamos este campo para extraer el horario
+  category_id: string;
   categories: { name: string; icon: string };
+}
+
+interface Category {
+  id: string;
+  name: string;
+  icon: string | null;
 }
 
 const MESES = [
@@ -44,6 +56,10 @@ export default function ReportesScreen() {
   const [listaGastos, setListaGastos] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [mesSeleccionado, setMesSeleccionado] = useState<string>("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [categoriaFiltroId, setCategoriaFiltroId] = useState("");
+  const [categorias, setCategorias] = useState<Category[]>([]);
+  const [showMonthPicker, setShowMonthPicker] = useState(false);
 
   // Estado unificado para nuestro Modal personalizado
   const [modalConfig, setModalConfig] = useState<{
@@ -65,21 +81,19 @@ export default function ReportesScreen() {
       } = await supabase.auth.getUser();
       if (!user) return;
 
-      const fechaSeisMeses = new Date();
-      fechaSeisMeses.setMonth(fechaSeisMeses.getMonth() - 5);
-      fechaSeisMeses.setDate(1);
-      const fechaLimite = fechaSeisMeses.toISOString().split("T")[0];
+      const [transaccionesRes, categoriasRes] = await Promise.all([
+        supabase
+          .from("transactions")
+          .select("*, categories(name, icon)")
+          .eq("user_id", user.id)
+          .order("date", { ascending: false }),
+        supabase.from("categories").select("*"),
+      ]);
 
-      // El select('*') ya nos trae el created_at por defecto
-      const { data, error } = await supabase
-        .from("transactions")
-        .select("*, categories(name, icon)")
-        .eq("user_id", user.id)
-        .gte("date", fechaLimite)
-        .order("date", { ascending: false });
-
-      if (error) throw error;
-      setListaGastos(data || []);
+      if (transaccionesRes.error) throw transaccionesRes.error;
+      if (categoriasRes.error) throw categoriasRes.error;
+      setListaGastos(transaccionesRes.data || []);
+      setCategorias(categoriasRes.data || []);
 
       const hoy = new Date();
       const mesActualKey = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
@@ -98,9 +112,14 @@ export default function ReportesScreen() {
 
   const agruparPorMes = () => {
     const agrupado: Record<string, number> = {};
+    const [year, month] = mesSeleccionado
+      ? mesSeleccionado.split("-").map(Number)
+      : [new Date().getFullYear(), new Date().getMonth() + 1];
     for (let i = 5; i >= 0; i--) {
       const d = new Date();
-      d.setMonth(d.getMonth() - i);
+      d.setFullYear(year);
+      d.setMonth(month - 1 - i);
+      d.setDate(1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       agrupado[key] = 0;
     }
@@ -116,7 +135,7 @@ export default function ReportesScreen() {
   const agrupadoData = agruparPorMes();
 
   const barData = Object.keys(agrupadoData).map((mesKey) => {
-    const [year, month] = mesKey.split("-");
+    const [, month] = mesKey.split("-");
     const label = `${MESES[parseInt(month) - 1]}`;
     const isSelected = mesSeleccionado === mesKey;
 
@@ -132,14 +151,36 @@ export default function ReportesScreen() {
     gasto.date.startsWith(mesSeleccionado),
   );
 
-  const totalMes = gastosDelMesSeleccionado.reduce(
+  const gastosFiltrados = gastosDelMesSeleccionado.filter((gasto) => {
+    if (categoriaFiltroId && gasto.category_id !== categoriaFiltroId) {
+      return false;
+    }
+    if (!searchQuery) return true;
+    const query = searchQuery.toLowerCase();
+    return (
+      gasto.description.toLowerCase().includes(query) ||
+      (gasto.categories?.name || "").toLowerCase().includes(query) ||
+      String(gasto.amount).includes(query)
+    );
+  });
+
+  const totalMes = gastosFiltrados.reduce(
     (acc, curr) => acc + Number(curr.amount),
     0,
   );
   const promedio =
-    gastosDelMesSeleccionado.length > 0
-      ? totalMes / gastosDelMesSeleccionado.length
+    gastosFiltrados.length > 0
+      ? totalMes / gastosFiltrados.length
       : 0;
+
+  const cambiarMes = (date: Date) => {
+    setMesSeleccionado(getMonthKey(new Date(date.getFullYear(), date.getMonth(), 1)));
+  };
+
+  const desplazarMes = (offset: number) => {
+    const [year, month] = mesSeleccionado.split("-").map(Number);
+    cambiarMes(new Date(year, month - 1 + offset, 1));
+  };
 
   // Funciones para abrir nuestro Modal oscuro en lugar del Alert nativo
   const abrirInfoTotal = () => {
@@ -191,7 +232,7 @@ export default function ReportesScreen() {
         <View style={styles.cardLeft}>
           <Text style={styles.cardIcon}>{item.categories?.icon || "📝"}</Text>
           <View>
-            <Text style={styles.cardTitle}>{item.description}</Text>
+            <Text style={styles.detailCardTitle}>{item.description}</Text>
             <Text style={styles.cardSubtitle}>
               {catName} • {fechaFormat}
             </Text>
@@ -215,7 +256,7 @@ export default function ReportesScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <FlatList
-        data={gastosDelMesSeleccionado}
+        data={gastosFiltrados}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollPadding}
@@ -226,6 +267,87 @@ export default function ReportesScreen() {
               <TouchableOpacity onPress={cerrarSesion} style={styles.logoutBtn}>
                 <Text style={styles.logoutText}>Salir</Text>
               </TouchableOpacity>
+            </View>
+
+            <View style={styles.monthFilterCard}>
+              <View style={styles.monthFilterRow}>
+                <TouchableOpacity
+                  style={styles.monthArrow}
+                  onPress={() => desplazarMes(-1)}
+                >
+                  <Text style={styles.monthArrowText}>‹</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.monthSelector}
+                  onPress={() => setShowMonthPicker(true)}
+                >
+                  <Text style={styles.monthSelectorText}>
+                    {getMonthLabel(mesSeleccionado)}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.monthArrow}
+                  onPress={() => desplazarMes(1)}
+                >
+                  <Text style={styles.monthArrowText}>›</Text>
+                </TouchableOpacity>
+              </View>
+
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Buscar por descripción, categoría o monto"
+                placeholderTextColor="#94A3B8"
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+              />
+
+              <View style={styles.categoryTabsContainer}>
+                <TouchableOpacity
+                  style={[
+                    styles.categoryTab,
+                    !categoriaFiltroId && styles.categoryTabActive,
+                  ]}
+                  onPress={() => setCategoriaFiltroId("")}
+                >
+                  <Text
+                    style={[
+                      styles.categoryTabText,
+                      !categoriaFiltroId && styles.categoryTabTextActive,
+                    ]}
+                  >
+                    Todas
+                  </Text>
+                </TouchableOpacity>
+                {categorias.map((categoria) => {
+                  const activa = categoriaFiltroId === categoria.id;
+                  return (
+                    <TouchableOpacity
+                      key={categoria.id}
+                      style={[
+                        styles.categoryTab,
+                        activa && styles.categoryTabActive,
+                      ]}
+                      onPress={() =>
+                        setCategoriaFiltroId(activa ? "" : categoria.id)
+                      }
+                    >
+                      {categoria.icon ? (
+                        <Text style={styles.categoryTabIcon}>
+                          {categoria.icon}
+                        </Text>
+                      ) : null}
+                      <Text
+                        style={[
+                          styles.categoryTabText,
+                          activa && styles.categoryTabTextActive,
+                        ]}
+                      >
+                        {categoria.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
             </View>
 
             <View style={styles.chartCard}>
@@ -279,14 +401,91 @@ export default function ReportesScreen() {
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.sectionTitle}>Detalles del Mes</Text>
+            <Text style={styles.sectionTitle}>
+              {searchQuery || categoriaFiltroId
+                ? `Resultados en ${getMonthLabel(mesSeleccionado)}`
+                : `Gastos de ${getMonthLabel(mesSeleccionado)}`}
+            </Text>
           </>
         }
         renderItem={renderGastoDetalle}
         ListEmptyComponent={
-          <Text style={styles.emptyText}>No registraste gastos este mes.</Text>
+          <Text style={styles.emptyText}>
+            {searchQuery || categoriaFiltroId
+              ? "No se encontraron gastos con estos filtros."
+              : "No registraste gastos este mes."}
+          </Text>
         }
       />
+
+      <Modal
+        visible={showMonthPicker}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setShowMonthPicker(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowMonthPicker(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.monthPickerModal}>
+              <View style={styles.monthPickerHeader}>
+                <TouchableOpacity
+                  style={styles.monthPickerArrow}
+                  onPress={() => {
+                    const [year, month] = mesSeleccionado.split("-").map(Number);
+                    cambiarMes(new Date(year - 1, month - 1, 1));
+                  }}
+                >
+                  <Text style={styles.monthArrowText}>‹</Text>
+                </TouchableOpacity>
+                <Text style={styles.monthPickerYear}>
+                  {mesSeleccionado.split("-")[0]}
+                </Text>
+                <TouchableOpacity
+                  style={styles.monthPickerArrow}
+                  onPress={() => {
+                    const [year, month] = mesSeleccionado.split("-").map(Number);
+                    cambiarMes(new Date(year + 1, month - 1, 1));
+                  }}
+                >
+                  <Text style={styles.monthArrowText}>›</Text>
+                </TouchableOpacity>
+              </View>
+              <View style={styles.monthGrid}>
+                {MESES.map((mes, index) => {
+                  const [year, month] = mesSeleccionado.split("-").map(Number);
+                  const seleccionado = month === index + 1;
+                  return (
+                    <TouchableOpacity
+                      key={mes}
+                      style={[
+                        styles.monthGridItem,
+                        seleccionado && styles.monthGridItemActive,
+                      ]}
+                      onPress={() => {
+                        cambiarMes(new Date(year, index, 1));
+                        setShowMonthPicker(false);
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.monthGridText,
+                          seleccionado && styles.monthGridTextActive,
+                        ]}
+                      >
+                        {mes}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
 
       {/* MODAL PERSONALIZADO OSCURO (Reemplaza a los Alerts) */}
       <Modal visible={modalConfig.visible} animationType="fade" transparent>
@@ -413,6 +612,123 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   logoutText: { color: "#EF4444", fontWeight: "bold", fontSize: 14 },
+  monthFilterCard: {
+    backgroundColor: "#1E293B",
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 16,
+  },
+  monthFilterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  monthArrow: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#0F172A",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  monthArrowText: { color: "#F8FAFC", fontSize: 30, lineHeight: 32 },
+  monthSelector: {
+    flex: 1,
+    height: 44,
+    marginHorizontal: 8,
+    borderRadius: 12,
+    backgroundColor: "#0F172A",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  monthSelectorText: {
+    color: "#F8FAFC",
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  searchInput: {
+    backgroundColor: "#0F172A",
+    color: "#F8FAFC",
+    height: 48,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: "#334155",
+  },
+  categoryTabsContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 12,
+  },
+  categoryTab: {
+    height: 38,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#0F172A",
+    borderRadius: 19,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: "#334155",
+  },
+  categoryTabActive: {
+    backgroundColor: "#3B82F6",
+    borderColor: "#3B82F6",
+  },
+  categoryTabIcon: { marginRight: 6, fontSize: 15 },
+  categoryTabText: {
+    color: "#94A3B8",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  categoryTabTextActive: { color: "#FFFFFF" },
+  monthPickerModal: {
+    width: "100%",
+    maxWidth: ModalMaxWidth,
+    backgroundColor: "#1E293B",
+    borderRadius: 24,
+    padding: 20,
+  },
+  monthPickerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 16,
+  },
+  monthPickerArrow: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#0F172A",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  monthPickerYear: {
+    color: "#F8FAFC",
+    fontSize: 20,
+    fontWeight: "bold",
+  },
+  monthGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  monthGridItem: {
+    width: "31%",
+    minHeight: 52,
+    borderRadius: 12,
+    backgroundColor: "#0F172A",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  monthGridItemActive: { backgroundColor: "#3B82F6" },
+  monthGridText: {
+    color: "#94A3B8",
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  monthGridTextActive: { color: "#FFFFFF" },
   chartCard: {
     backgroundColor: "#1E293B",
     borderRadius: 24,
@@ -456,7 +772,7 @@ const styles = StyleSheet.create({
   },
   cardLeft: { flexDirection: "row", alignItems: "center" },
   cardIcon: { fontSize: 24, marginRight: 16 },
-  cardTitle: {
+  detailCardTitle: {
     fontSize: 16,
     fontWeight: "600",
     color: "#F8FAFC",
