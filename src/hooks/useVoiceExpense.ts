@@ -1,7 +1,10 @@
 import * as ExpoAudio from "expo-audio";
-import { File } from "expo-file-system";
-import { useRef, useState } from "react";
-import { Alert, Platform } from "react-native";
+import * as FileSystem from "expo-file-system";
+import { useEffect, useRef, useState } from "react";
+import { Platform } from "react-native";
+import { showAlert } from "../utils/alert";
+
+export { showAlert };
 
 // 1. Sanitización de la API Key para evitar caracteres invisibles
 const GEMINI_API_KEY = (process.env.EXPO_PUBLIC_GEMINI_API_KEY || "")
@@ -40,6 +43,35 @@ const toLocalISODate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
     d.getDate(),
   ).padStart(2, "0")}`;
+
+function getSupportedWebMimeType(): string | undefined {
+  if (typeof MediaRecorder === "undefined") return undefined;
+  const candidates = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+    "audio/ogg;codecs=opus",
+  ];
+  return candidates.find((type) => MediaRecorder.isTypeSupported(type));
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      const base64 = result.split(",")[1];
+      if (!base64) {
+        reject(new Error("No se pudo leer el audio grabado."));
+        return;
+      }
+      resolve(base64);
+    };
+    reader.onerror = () =>
+      reject(new Error("Error al convertir el audio grabado."));
+    reader.readAsDataURL(blob);
+  });
+}
 
 async function callGemini(body: object) {
   let lastError = "error desconocido";
@@ -99,10 +131,35 @@ export function useVoiceExpense(categorias: Category[]) {
   const isRecordingRef = useRef(false);
   const pressStartTime = useRef<number>(0);
 
+  // Refs exclusivos para grabación nativa del navegador (MediaRecorder)
+  const webMediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const webStreamRef = useRef<MediaStream | null>(null);
+  const webChunksRef = useRef<BlobPart[]>([]);
+
   const [isRecordingUI, setIsRecordingUI] = useState(false);
   const [isProcessingVoice, setIsProcessingVoice] = useState(false);
 
+  const stopWebStream = () => {
+    if (webStreamRef.current) {
+      webStreamRef.current.getTracks().forEach((track) => track.stop());
+      webStreamRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (
+        webMediaRecorderRef.current &&
+        webMediaRecorderRef.current.state !== "inactive"
+      ) {
+        webMediaRecorderRef.current.stop();
+      }
+      stopWebStream();
+    };
+  }, []);
+
   const releaseAudioSession = async () => {
+    if (Platform.OS === "web") return;
     try {
       await ExpoAudio.setAudioModeAsync({ allowsRecording: false });
     } catch (e) {
@@ -110,12 +167,117 @@ export function useVoiceExpense(categorias: Category[]) {
     }
   };
 
+  const startWebRecording = async () => {
+    if (typeof window === "undefined" || typeof navigator === "undefined") {
+      throw new Error("Entorno de navegador no disponible.");
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error(
+        window.isSecureContext === false
+          ? "El navegador requiere HTTPS o localhost para usar el micrófono."
+          : "Tu navegador no soporta grabación de audio.",
+      );
+    }
+
+    if (typeof MediaRecorder === "undefined") {
+      throw new Error("Tu navegador no soporta MediaRecorder para grabar audio.");
+    }
+
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err: any) {
+      if (
+        err?.name === "NotAllowedError" ||
+        err?.name === "PermissionDeniedError"
+      ) {
+        throw new Error(
+          "Permiso de micrófono denegado. Habilitalo desde el ícono del candado en la barra de direcciones.",
+        );
+      }
+      if (err?.name === "NotFoundError") {
+        throw new Error("No se encontró ningún micrófono conectado.");
+      }
+      throw new Error(err?.message || "No se pudo acceder al micrófono.");
+    }
+
+    webStreamRef.current = stream;
+    webChunksRef.current = [];
+
+    const mimeType = getSupportedWebMimeType();
+    const recorderOptions: MediaRecorderOptions = mimeType
+      ? { mimeType, audioBitsPerSecond: 16000 }
+      : { audioBitsPerSecond: 16000 };
+
+    const recorder = new MediaRecorder(stream, recorderOptions);
+    recorder.ondataavailable = (event) => {
+      if (event.data && event.data.size > 0) {
+        webChunksRef.current.push(event.data);
+      }
+    };
+
+    webMediaRecorderRef.current = recorder;
+    recorder.start();
+    pressStartTime.current = Date.now();
+    isRecordingRef.current = true;
+    setIsRecordingUI(true);
+  };
+
+  const stopWebRecording = (): Promise<{ base64: string; mimeType: string }> => {
+    return new Promise((resolve, reject) => {
+      const recorder = webMediaRecorderRef.current;
+      if (!recorder) {
+        stopWebStream();
+        reject(new Error("No hay una grabación activa."));
+        return;
+      }
+
+      const fallbackMime = recorder.mimeType || "audio/webm";
+
+      recorder.onstop = async () => {
+        try {
+          stopWebStream();
+          webMediaRecorderRef.current = null;
+          const chunks = webChunksRef.current;
+          webChunksRef.current = [];
+
+          const blob = new Blob(chunks, { type: fallbackMime });
+          if (blob.size === 0) {
+            reject(new Error("No se capturó audio desde el micrófono."));
+            return;
+          }
+
+          const base64 = await blobToBase64(blob);
+          const cleanMimeType = (blob.type || fallbackMime).split(";")[0];
+          resolve({ base64, mimeType: cleanMimeType || "audio/webm" });
+        } catch (err) {
+          reject(err);
+        }
+      };
+
+      recorder.onerror = () => {
+        stopWebStream();
+        webMediaRecorderRef.current = null;
+        reject(new Error("Error al finalizar la grabación en el navegador."));
+      };
+
+      if (recorder.state !== "inactive") {
+        recorder.stop();
+      } else {
+        stopWebStream();
+        webMediaRecorderRef.current = null;
+        reject(new Error("La grabación no estaba activa."));
+      }
+    });
+  };
+
   const startRecording = async () => {
     if (isRecordingRef.current || isStartingRef.current || isProcessingVoice)
       return;
 
     if (categorias.length === 0) {
-      Alert.alert(
+      showAlert(
         "Atención",
         "Debes crear categorías antes de agregar gastos.",
       );
@@ -126,10 +288,15 @@ export function useVoiceExpense(categorias: Category[]) {
     isStartingRef.current = true;
 
     try {
+      if (Platform.OS === "web") {
+        await startWebRecording();
+        return;
+      }
+
       const { granted } = await ExpoAudio.requestRecordingPermissionsAsync();
       if (!granted) {
         isHolding.current = false;
-        Alert.alert(
+        showAlert(
           "Permiso denegado",
           "Ve a la Configuración de tu celular y activa el Micrófono.",
         );
@@ -158,9 +325,14 @@ export function useVoiceExpense(categorias: Category[]) {
       isHolding.current = false;
       isRecordingRef.current = false;
       setIsRecordingUI(false);
-      await audioRecorder.stop().catch(() => {});
-      await releaseAudioSession();
-      Alert.alert(
+      if (Platform.OS === "web") {
+        stopWebStream();
+        webMediaRecorderRef.current = null;
+      } else {
+        await audioRecorder.stop().catch(() => {});
+        await releaseAudioSession();
+      }
+      showAlert(
         "No se pudo iniciar la grabación",
         err?.message || "No se pudo encender el micrófono.",
       );
@@ -177,37 +349,89 @@ export function useVoiceExpense(categorias: Category[]) {
     setIsRecordingUI(false);
     const pressDuration = Date.now() - pressStartTime.current;
 
-    try {
-      await audioRecorder.stop();
-    } catch (e) {
-      console.warn("Error al detener la grabación:", e);
-    }
-    await releaseAudioSession();
+    let base64Audio = "";
+    let mimeType = "audio/aac";
 
-    if (pressDuration < MIN_RECORDING_MS) {
-      Alert.alert(
-        "Audio muy corto",
-        "Mantén presionado el botón por más de 1.5 segundos para dictar tu gasto.",
-      );
-      return null;
-    }
-
-    setIsProcessingVoice(true);
-    try {
-      if (!GEMINI_API_KEY) {
-        throw new Error(
-          "Falta configurar la API Key de Gemini en tu archivo .env",
-        );
+    if (Platform.OS === "web") {
+      let webAudioPromise: Promise<{ base64: string; mimeType: string }>;
+      try {
+        webAudioPromise = stopWebRecording();
+      } catch (err: any) {
+        showAlert("Error de grabación", err?.message || "No se pudo detener.");
+        return null;
       }
 
-      const uri = audioRecorder.uri;
-      if (!uri) throw new Error("El sistema no guardó el archivo de audio.");
+      if (pressDuration < MIN_RECORDING_MS) {
+        await webAudioPromise.catch(() => {});
+        showAlert(
+          "Audio muy corto",
+          "Graba por al menos 1.5 segundos para dictar tu gasto.",
+        );
+        return null;
+      }
 
-      const base64Audio = await new File(uri).base64();
-      const mimeType = uri.toLowerCase().endsWith(".wav")
-        ? "audio/wav"
-        : "audio/aac";
+      setIsProcessingVoice(true);
+      try {
+        if (!GEMINI_API_KEY) {
+          throw new Error(
+            "Falta configurar la API Key de Gemini en tu archivo .env",
+          );
+        }
+        const webAudio = await webAudioPromise;
+        base64Audio = webAudio.base64;
+        mimeType = webAudio.mimeType;
+      } catch (err: any) {
+        setIsProcessingVoice(false);
+        showAlert(
+          "No se pudo procesar",
+          err?.message || "Error leyendo el audio grabado.",
+        );
+        return null;
+      }
+    } else {
+      try {
+        await audioRecorder.stop();
+      } catch (e) {
+        console.warn("Error al detener la grabación:", e);
+      }
+      await releaseAudioSession();
 
+      if (pressDuration < MIN_RECORDING_MS) {
+        showAlert(
+          "Audio muy corto",
+          "Mantén presionado el botón por más de 1.5 segundos para dictar tu gasto.",
+        );
+        return null;
+      }
+
+      setIsProcessingVoice(true);
+      try {
+        if (!GEMINI_API_KEY) {
+          throw new Error(
+            "Falta configurar la API Key de Gemini en tu archivo .env",
+          );
+        }
+
+        const uri = audioRecorder.uri;
+        if (!uri) throw new Error("El sistema no guardó el archivo de audio.");
+
+        base64Audio = await FileSystem.readAsStringAsync(uri, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+        mimeType = uri.toLowerCase().endsWith(".wav")
+          ? "audio/wav"
+          : "audio/aac";
+      } catch (err: any) {
+        setIsProcessingVoice(false);
+        showAlert(
+          "No se pudo procesar",
+          err?.message || "Error leyendo el archivo de audio.",
+        );
+        return null;
+      }
+    }
+
+    try {
       const fechaHoy = toLocalISODate(new Date());
       const nombresCategorias = categorias.map((c) => c.name).join(", ");
 
@@ -262,7 +486,7 @@ Responde SOLO JSON válido: {"description":"texto","amount":numero,"date":"YYYY-
       };
     } catch (err: any) {
       console.error("Error procesando voz", err);
-      Alert.alert(
+      showAlert(
         "No se pudo procesar",
         err?.message ||
           "Asegúrate de hablar claro e indicar monto y descripción.",

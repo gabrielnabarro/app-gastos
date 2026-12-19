@@ -1,17 +1,29 @@
 // src/app/(tabs)/_layout.tsx
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
+import { Platform, useWindowDimensions } from "react-native";
+import { DesktopMaxWidth } from "../../constants/theme";
 
 export default function TabsLayout() {
+  const { width } = useWindowDimensions();
+  const horizontalInset =
+    width > DesktopMaxWidth ? (width - DesktopMaxWidth) / 2 : 0;
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
+        sceneStyle: { backgroundColor: "#0F172A" },
         tabBarActiveTintColor: "#3B82F6", // Color azul estilo Tailwind para la pestaña activa
         tabBarStyle: {
           backgroundColor: "#1E293B",
           borderTopColor: "#334155",
-          paddingBottom: 5,
+          paddingTop: 6,
+          paddingBottom: Platform.OS === "web" ? 10 : 6,
+          ...(Platform.OS === "web" ? { height: 64 } : {}),
+          ...(horizontalInset > 0
+            ? { paddingHorizontal: horizontalInset }
+            : {}),
         },
       }}
     >

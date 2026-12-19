@@ -1,60 +1,115 @@
 // src/app/_layout.tsx
 import { Session } from "@supabase/supabase-js";
+import * as Linking from "expo-linking";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { useEffect, useState } from "react";
+import { Platform } from "react-native";
 import { supabase } from "../../supabase";
+import AppAlertModal from "../components/AppAlertModal";
+import { extractAuthParams, isWebRecoveryUrl } from "../utils/auth";
 
 export default function RootLayout() {
   const [session, setSession] = useState<Session | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(() =>
+    isWebRecoveryUrl(),
+  );
 
   const segments = useSegments();
   const router = useRouter();
 
   // 1. Efecto para suscribirse a los cambios de autenticación
   useEffect(() => {
-    // Obtenemos la sesión actual al arrancar la app
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setIsInitialized(true);
     });
 
-    // Escuchamos activamente si el usuario hace login o logout
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
+      if (event === "PASSWORD_RECOVERY") {
+        setIsPasswordRecovery(true);
+      } else if (event === "USER_UPDATED" || event === "SIGNED_OUT") {
+        setIsPasswordRecovery(false);
+      }
     });
 
-    // Limpiamos la suscripción si el componente se desmonta
     return () => subscription.unsubscribe();
   }, []);
 
-  // 2. Efecto Guardia: Redirige basándose en la sesión y la ruta actual
+  // 2. En móvil nativo, procesamos deep links de OAuth / recuperación de contraseña
   useEffect(() => {
-    // No hacemos nada hasta que Supabase nos confirme si hay sesión o no
+    if (Platform.OS === "web") return;
+
+    const handleDeepLink = async (url: string | null) => {
+      if (!url) return;
+      const { accessToken, refreshToken, code, type } = extractAuthParams(url);
+
+      if (type === "recovery") {
+        setIsPasswordRecovery(true);
+      }
+
+      if (accessToken && refreshToken) {
+        await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
+      } else if (code) {
+        await supabase.auth.exchangeCodeForSession(code);
+      }
+    };
+
+    Linking.getInitialURL().then(handleDeepLink);
+    const linkSub = Linking.addEventListener("url", ({ url }) => {
+      handleDeepLink(url);
+    });
+
+    return () => linkSub.remove();
+  }, []);
+
+  // 3. Efecto Guardia: Redirige basándose en la sesión y la ruta actual
+  useEffect(() => {
     if (!isInitialized) return;
 
-    // Evaluamos si el usuario está intentando acceder a una ruta dentro de (tabs)
-    const inAuthGroup = segments[0] === "(tabs)";
+    const currentRoute = segments[0];
+    const inAuthGroup = currentRoute === "(tabs)";
+    const inResetPassword = currentRoute === "reset-password";
+
+    if (isPasswordRecovery) {
+      if (!inResetPassword) {
+        router.replace("/reset-password");
+      }
+      return;
+    }
 
     if (!session && inAuthGroup) {
       // ⛔ USUARIO SIN SESIÓN -> Intenta ir a zona privada -> Lo enviamos al Login
       router.replace("/login");
-    } else if (session && !inAuthGroup) {
+    } else if (session && !inAuthGroup && !inResetPassword) {
       // ✅ USUARIO AUTENTICADO -> Está en login o index -> Lo enviamos a sus Gastos
       router.replace("/(tabs)/gastos");
     }
-  }, [session, isInitialized, segments]);
+  }, [session, isInitialized, isPasswordRecovery, segments]);
 
   // Si no está inicializado, no renderizamos nada (evita pantallazos de rutas incorrectas)
   if (!isInitialized) return null;
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="index" />
-      <Stack.Screen name="login" />
-      <Stack.Screen name="(tabs)" />
-    </Stack>
+    <>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: "#0F172A" },
+        }}
+      >
+        <Stack.Screen name="index" />
+        <Stack.Screen name="login" />
+        <Stack.Screen name="reset-password" />
+        <Stack.Screen name="(tabs)" />
+      </Stack>
+      <AppAlertModal />
+    </>
   );
 }

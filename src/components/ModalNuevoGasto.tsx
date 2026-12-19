@@ -1,18 +1,26 @@
 // src/components/ModalNuevoGasto.tsx
 import DateTimePicker from "@react-native-community/datetimepicker";
 import {
-    Keyboard,
-    KeyboardAvoidingView,
-    Modal,
-    Platform,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    TouchableWithoutFeedback,
-    View,
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
 } from "react-native";
+import { ModalMaxWidth } from "../constants/theme";
 import { Category } from "../hooks/useVoiceExpense";
+
+const toLocalISODate = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate(),
+  ).padStart(2, "0")}`;
 
 interface ModalNuevoGastoProps {
   visible: boolean;
@@ -47,15 +55,39 @@ export default function ModalNuevoGasto({
   showDatePicker,
   setShowDatePicker,
 }: ModalNuevoGastoProps) {
+  const { height } = useWindowDimensions();
+
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <TouchableWithoutFeedback onPress={() => Keyboard.dismiss()}>
-        <View style={styles.modalOverlay}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-            style={styles.keyboardAvoiding}
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={onClose}
+    >
+      <View style={styles.modalOverlay}>
+        {/* Fondo separado del contenido para no bloquear el foco de los TextInput */}
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={() => {
+            if (Platform.OS !== "web") Keyboard.dismiss();
+          }}
+        />
+        <KeyboardAvoidingView
+          enabled={Platform.OS !== "web"}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.keyboardAvoiding}
+        >
+          <View
+            style={[
+              styles.modalContent,
+              { maxHeight: Math.round(height * 0.88) },
+            ]}
           >
-            <View style={styles.modalContent}>
+            <ScrollView
+              bounces={false}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
               <Text style={styles.modalTitle}>Nuevo Gasto</Text>
 
               <TextInput
@@ -76,36 +108,66 @@ export default function ModalNuevoGasto({
               />
 
               <Text style={styles.labelCategoria}>Fecha del Gasto:</Text>
-              <TouchableOpacity
-                style={styles.datePickerBtn}
-                onPress={() => setShowDatePicker(true)}
-              >
-                <Text style={styles.datePickerText}>
-                  {date.toLocaleDateString("es-AR", {
-                    weekday: "short",
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                  })}
-                </Text>
-              </TouchableOpacity>
+              {Platform.OS === "web" ? (
+                <View style={styles.webDateInputWrapper}>
+                  <input
+                    type="date"
+                    value={toLocalISODate(date)}
+                    max={toLocalISODate(new Date())}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val) {
+                        setDate(new Date(`${val}T00:00:00`));
+                      }
+                    }}
+                    style={{
+                      width: "100%",
+                      backgroundColor: "transparent",
+                      color: "#F8FAFC",
+                      border: "none",
+                      outline: "none",
+                      fontSize: 16,
+                      fontFamily: "inherit",
+                      textAlign: "center",
+                      colorScheme: "dark",
+                    }}
+                  />
+                </View>
+              ) : (
+                <>
+                  <TouchableOpacity
+                    style={styles.datePickerBtn}
+                    onPress={() => setShowDatePicker(true)}
+                  >
+                    <Text style={styles.datePickerText}>
+                      {date.toLocaleDateString("es-AR", {
+                        weekday: "short",
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </Text>
+                  </TouchableOpacity>
 
-              {showDatePicker && (
-                <DateTimePicker
-                  value={date}
-                  mode="date"
-                  display="default"
-                  maximumDate={new Date()}
-                  onChange={(event, selectedDate) => {
-                    setShowDatePicker(Platform.OS === "ios");
-                    if (event.type === "set" && selectedDate) {
-                      setDate(selectedDate);
-                      if (Platform.OS === "android") setShowDatePicker(false);
-                    } else {
-                      setShowDatePicker(false);
-                    }
-                  }}
-                />
+                  {showDatePicker && (
+                    <DateTimePicker
+                      value={date}
+                      mode="date"
+                      display="default"
+                      maximumDate={new Date()}
+                      onChange={(event, selectedDate) => {
+                        setShowDatePicker(Platform.OS === "ios");
+                        if (event.type === "set" && selectedDate) {
+                          setDate(selectedDate);
+                          if (Platform.OS === "android")
+                            setShowDatePicker(false);
+                        } else {
+                          setShowDatePicker(false);
+                        }
+                      }}
+                    />
+                  )}
+                </>
               )}
 
               <Text style={styles.labelCategoria}>Categoría:</Text>
@@ -119,7 +181,7 @@ export default function ModalNuevoGasto({
                     ]}
                     onPress={() => {
                       setSelectedCategoryId(cat.id);
-                      Keyboard.dismiss();
+                      if (Platform.OS !== "web") Keyboard.dismiss();
                     }}
                   >
                     <Text
@@ -149,10 +211,10 @@ export default function ModalNuevoGasto({
                   <Text style={styles.btnTextSave}>Guardar</Text>
                 </TouchableOpacity>
               </View>
-            </View>
-          </KeyboardAvoidingView>
-        </View>
-      </TouchableWithoutFeedback>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
@@ -162,12 +224,18 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.7)",
     justifyContent: "center",
+    alignItems: "center",
     padding: 20,
   },
-  keyboardAvoiding: { width: "100%", alignItems: "center" },
+  keyboardAvoiding: {
+    width: "100%",
+    maxWidth: ModalMaxWidth,
+    alignItems: "center",
+  },
   modalContent: {
     backgroundColor: "#1E293B",
     width: "100%",
+    maxWidth: ModalMaxWidth,
     borderRadius: 24,
     padding: 24,
   },
@@ -192,6 +260,14 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginBottom: 16,
     alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#334155",
+  },
+  webDateInputWrapper: {
+    backgroundColor: "#0F172A",
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 16,
     borderWidth: 1,
     borderColor: "#334155",
   },
