@@ -26,6 +26,8 @@ interface ModalNuevoGastoProps {
   visible: boolean;
   onClose: () => void;
   onSave: () => void;
+  title?: string;
+  saveLabel?: string;
   description: string;
   setDescription: (text: string) => void;
   amount: string;
@@ -43,6 +45,8 @@ export default function ModalNuevoGasto({
   visible,
   onClose,
   onSave,
+  title = "Nuevo Gasto",
+  saveLabel = "Guardar",
   description,
   setDescription,
   amount,
@@ -88,7 +92,7 @@ export default function ModalNuevoGasto({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              <Text style={styles.modalTitle}>Nuevo Gasto</Text>
+              <Text style={styles.modalTitle}>{title}</Text>
 
               <TextInput
                 style={styles.input}
@@ -208,7 +212,7 @@ export default function ModalNuevoGasto({
                   style={[styles.btn, styles.btnSave]}
                   onPress={onSave}
                 >
-                  <Text style={styles.btnTextSave}>Guardar</Text>
+                  <Text style={styles.btnTextSave}>{saveLabel}</Text>
                 </TouchableOpacity>
               </View>
             </ScrollView>

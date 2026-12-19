@@ -24,12 +24,14 @@ export interface Transaction {
 interface ModalDetalleGastoProps {
   visible: boolean;
   onClose: () => void;
+  onEdit: () => void;
   gasto: Transaction | null;
 }
 
 export default function ModalDetalleGasto({
   visible,
   onClose,
+  onEdit,
   gasto,
 }: ModalDetalleGastoProps) {
   // Si no hay un gasto seleccionado, no renderizamos nada para evitar errores
@@ -94,9 +96,20 @@ export default function ModalDetalleGasto({
               </View>
             </View>
 
-            <TouchableOpacity style={styles.btnCerrar} onPress={onClose}>
-              <Text style={styles.btnCerrarText}>Aceptar</Text>
-            </TouchableOpacity>
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={[styles.btn, styles.btnCancel]}
+                onPress={onClose}
+              >
+                <Text style={styles.btnTextCancel}>Cerrar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.btn, styles.btnEdit]}
+                onPress={onEdit}
+              >
+                <Text style={styles.btnTextEdit}>Editar gasto</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </TouchableWithoutFeedback>
       </TouchableOpacity>
@@ -148,11 +161,15 @@ const styles = StyleSheet.create({
     maxWidth: "65%",
     textAlign: "right",
   },
-  btnCerrar: {
-    backgroundColor: "#3B82F6",
+  modalButtons: { flexDirection: "row", gap: 12 },
+  btn: {
+    flex: 1,
     padding: 16,
     borderRadius: 12,
     alignItems: "center",
   },
-  btnCerrarText: { color: "#FFF", fontWeight: "bold", fontSize: 16 },
+  btnCancel: { backgroundColor: "#334155" },
+  btnEdit: { backgroundColor: "#3B82F6" },
+  btnTextCancel: { color: "#F8FAFC", fontWeight: "600" },
+  btnTextEdit: { color: "#FFF", fontWeight: "bold" },
 });
