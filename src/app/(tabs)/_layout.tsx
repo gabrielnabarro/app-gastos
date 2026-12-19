@@ -48,6 +48,17 @@ export default function TabsLayout() {
           ),
         }}
       />
+
+      {/* Pestaña 3: Configuración */}
+      <Tabs.Screen
+        name="configuracion"
+        options={{
+          title: "Configuración",
+          tabBarIcon: ({ color }) => (
+            <Ionicons name="settings-outline" size={24} color={color} />
+          ),
+        }}
+      />
     </Tabs>
   );
 }

@@ -33,6 +33,7 @@ if (Platform.OS !== "web") {
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loadingLogin, setLoadingLogin] = useState(false);
   const [loadingGoogle, setLoadingGoogle] = useState(false);
 
@@ -241,16 +242,33 @@ export default function LoginScreen() {
           editable={!isBusy}
         />
 
-        <TextInput
-          style={styles.input}
-          placeholder="Contraseña"
-          placeholderTextColor="#94A3B8"
-          secureTextEntry
-          autoComplete="password"
-          value={password}
-          onChangeText={setPassword}
-          editable={!isBusy}
-        />
+        <View style={styles.passwordContainer}>
+          <TextInput
+            style={styles.passwordInput}
+            placeholder="Contraseña"
+            placeholderTextColor="#94A3B8"
+            secureTextEntry={!showPassword}
+            autoComplete="password"
+            value={password}
+            onChangeText={setPassword}
+            editable={!isBusy}
+          />
+          <TouchableOpacity
+            style={styles.passwordToggle}
+            onPress={() => setShowPassword((visible) => !visible)}
+            disabled={isBusy}
+            accessibilityRole="button"
+            accessibilityLabel={
+              showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
+            }
+          >
+            <Ionicons
+              name={showPassword ? "eye-off-outline" : "eye-outline"}
+              size={22}
+              color="#94A3B8"
+            />
+          </TouchableOpacity>
+        </View>
 
         <TouchableOpacity
           style={styles.forgotBtn}
@@ -384,6 +402,28 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     marginBottom: 16,
     fontSize: 16,
+  },
+  passwordContainer: {
+    position: "relative",
+    marginBottom: 16,
+  },
+  passwordInput: {
+    backgroundColor: "#1E293B",
+    color: "#F8FAFC",
+    paddingVertical: 16,
+    paddingLeft: 16,
+    paddingRight: 52,
+    borderRadius: 16,
+    fontSize: 16,
+  },
+  passwordToggle: {
+    position: "absolute",
+    right: 8,
+    top: 8,
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
   },
   forgotBtn: {
     alignSelf: "flex-end",

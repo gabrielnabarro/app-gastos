@@ -1,5 +1,4 @@
 // src/app/(tabs)/reportes.tsx
-import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -105,47 +104,79 @@ export default function ReportesScreen() {
     }
   };
 
-  const cerrarSesion = async () => {
-    await supabase.auth.signOut();
-    router.replace("/login");
-  };
 
   const agruparPorMes = () => {
-    const agrupado: Record<string, number> = {};
     const [year, month] = mesSeleccionado
       ? mesSeleccionado.split("-").map(Number)
       : [new Date().getFullYear(), new Date().getMonth() + 1];
+
+    const mesesOrdenados: string[] = [];
     for (let i = 5; i >= 0; i--) {
-      const d = new Date();
-      d.setFullYear(year);
-      d.setMonth(month - 1 - i);
-      d.setDate(1);
+      const d = new Date(year, month - 1 - i, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      agrupado[key] = 0;
+      mesesOrdenados.push(key);
     }
-    listaGastos.forEach((gasto) => {
-      const mesKey = gasto.date.substring(0, 7);
+
+    const agrupado = Object.fromEntries(
+      mesesOrdenados.map((key) => [key, 0]),
+    ) as Record<string, number>;
+
+    const gastosParaGrafico = categoriaFiltroId
+      ? listaGastos.filter(
+          (gasto) => gasto.category_id === categoriaFiltroId,
+        )
+      : listaGastos;
+
+    gastosParaGrafico.forEach((gasto) => {
+      const mesKey = gasto.date.slice(0, 7);
       if (agrupado[mesKey] !== undefined) {
-        agrupado[mesKey] += Number(gasto.amount);
+        agrupado[mesKey] += Number(gasto.amount) || 0;
       }
     });
+
     return agrupado;
   };
 
   const agrupadoData = agruparPorMes();
 
-  const barData = Object.keys(agrupadoData).map((mesKey) => {
-    const [, month] = mesKey.split("-");
-    const label = `${MESES[parseInt(month) - 1]}`;
-    const isSelected = mesSeleccionado === mesKey;
+  const barData = Object.keys(agrupadoData)
+    .map((mesKey) => {
+      const [, month] = mesKey.split("-");
+      const value = agrupadoData[mesKey];
+      const isSelected = mesSeleccionado === mesKey;
 
-    return {
-      value: agrupadoData[mesKey],
-      label: label,
-      frontColor: isSelected ? "#3B82F6" : "#334155",
-      onPress: () => setMesSeleccionado(mesKey),
-    };
-  });
+      return {
+        mesKey,
+        value,
+        label: MESES[parseInt(month) - 1],
+        frontColor: isSelected ? "#3B82F6" : "#334155",
+        topLabelComponent: () => (
+          <Text style={styles.barTopLabel}>
+            {value >= 1000
+              ? `$${Math.round(value / 1000)}k`
+              : `$${value.toLocaleString("es-AR")}`}
+          </Text>
+        ),
+        onPress: () => setMesSeleccionado(mesKey),
+      };
+    })
+    .filter((bar) => bar.value > 0);
+
+  const maxBarValue = barData.reduce(
+    (max, bar) => Math.max(max, bar.value),
+    0,
+  );
+
+  const getNiceMaxValue = (value: number) => {
+    if (value <= 0) return 1000;
+    const magnitude = 10 ** Math.floor(Math.log10(value));
+    const normalized = value / magnitude;
+    const niceNormalized =
+      normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+    return niceNormalized * magnitude;
+  };
+
+  const chartMaxValue = getNiceMaxValue(maxBarValue * 1.1);
 
   const gastosDelMesSeleccionado = listaGastos.filter((gasto) =>
     gasto.date.startsWith(mesSeleccionado),
@@ -264,9 +295,6 @@ export default function ReportesScreen() {
           <>
             <View style={styles.headerRow}>
               <Text style={styles.headerTitle}>Reportes</Text>
-              <TouchableOpacity onPress={cerrarSesion} style={styles.logoutBtn}>
-                <Text style={styles.logoutText}>Salir</Text>
-              </TouchableOpacity>
             </View>
 
             <View style={styles.monthFilterCard}>
@@ -356,20 +384,28 @@ export default function ReportesScreen() {
                 Toca una barra para ver detalles
               </Text>
               <View style={styles.chartWrapper}>
-                <BarChart
-                  data={barData}
-                  barWidth={24}
-                  spacing={22}
-                  roundedTop
-                  hideRules
-                  xAxisThickness={0}
-                  yAxisThickness={0}
-                  // Aquí aplicamos el color gris (#94A3B8) a los textos de los meses
-                  xAxisLabelTextStyle={{ color: "#94A3B8", fontSize: 11 }}
-                  yAxisTextStyle={{ color: "#94A3B8", fontSize: 10 }}
-                  noOfSections={4}
-                  isAnimated
-                />
+                {barData.length > 0 ? (
+                  <BarChart
+                    data={barData}
+                    maxValue={chartMaxValue}
+                    barWidth={26}
+                    spacing={18}
+                    initialSpacing={10}
+                    endSpacing={10}
+                    roundedTop
+                    hideRules
+                    xAxisThickness={0}
+                    yAxisThickness={0}
+                    xAxisLabelTextStyle={{ color: "#94A3B8", fontSize: 11 }}
+                    yAxisTextStyle={{ color: "#94A3B8", fontSize: 10 }}
+                    noOfSections={4}
+                    isAnimated
+                  />
+                ) : (
+                  <Text style={styles.emptyChartText}>
+                    No hay gastos en los últimos seis meses.
+                  </Text>
+                )}
               </View>
             </View>
 
@@ -605,13 +641,6 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   headerTitle: { fontSize: 28, fontWeight: "bold", color: "#F8FAFC" },
-  logoutBtn: {
-    backgroundColor: "#EF444420",
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-  },
-  logoutText: { color: "#EF4444", fontWeight: "bold", fontSize: 14 },
   monthFilterCard: {
     backgroundColor: "#1E293B",
     borderRadius: 16,
@@ -738,6 +767,18 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 18, fontWeight: "600", color: "#F8FAFC" },
   chartSubtitle: { fontSize: 12, color: "#94A3B8", marginBottom: 24 },
   chartWrapper: { alignItems: "center", marginLeft: -15 },
+  emptyChartText: {
+    color: "#94A3B8",
+    fontSize: 13,
+    textAlign: "center",
+    minHeight: 180,
+    textAlignVertical: "center",
+  },
+  barTopLabel: {
+    color: "#94A3B8",
+    fontSize: 9,
+    fontWeight: "600",
+  },
   statsRow: { flexDirection: "row", gap: 16, marginBottom: 24 },
   statCard: {
     flex: 1,

@@ -1,11 +1,11 @@
 // src/app/(tabs)/gastos.tsx
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
   FlatList,
+  Image,
   Keyboard,
   Platform,
   StyleSheet,
@@ -21,9 +21,6 @@ import { supabase } from "../../../supabase";
 import ModalConfirmarEliminacion from "../../components/ModalConfirmarEliminacion";
 import ModalDetalleGasto from "../../components/ModalDetalleGasto";
 import ModalNuevoGasto from "../../components/ModalNuevoGasto";
-import ModalCategoria, {
-  CategoryFormValue,
-} from "../../components/ModalCategoria";
 import { DesktopMaxWidth } from "../../constants/theme";
 import {
   getMonthBounds,
@@ -99,6 +96,8 @@ export default function GastosScreen() {
   );
   const [categorias, setCategorias] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [accountName, setAccountName] = useState("");
+  const [accountAvatarUrl, setAccountAvatarUrl] = useState("");
 
   const [modalNuevoVisible, setModalNuevoVisible] = useState(false);
   const [modalDetalleVisible, setModalDetalleVisible] = useState(false);
@@ -116,13 +115,6 @@ export default function GastosScreen() {
   const [date, setDate] = useState(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
-  const [modalCategoriaVisible, setModalCategoriaVisible] = useState(false);
-  const [categoriaEnEdicion, setCategoriaEnEdicion] =
-    useState<CategoryFormValue | null>(null);
-  const [categoriaAEliminar, setCategoriaAEliminar] =
-    useState<Category | null>(null);
-  const [modalEliminarCategoriaVisible, setModalEliminarCategoriaVisible] =
-    useState(false);
 
   // 2. INICIALIZAMOS LA LÓGICA DE AUDIO E IA INYECTANDO LAS CATEGORÍAS
   const {
@@ -167,6 +159,18 @@ export default function GastosScreen() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return;
+
+      const metadata = user.user_metadata || {};
+      setAccountName(
+        metadata.full_name ||
+          metadata.name ||
+          metadata.display_name ||
+          user.email?.split("@")[0] ||
+          "Usuario",
+      );
+      setAccountAvatarUrl(
+        metadata.avatar_url || metadata.picture || "",
+      );
 
       const monthKey = getMonthKey(new Date());
       const monthBounds = getMonthBounds(monthKey);
@@ -395,11 +399,6 @@ export default function GastosScreen() {
     setModalDetalleVisible(true);
   };
 
-  const cerrarSesion = async () => {
-    await supabase.auth.signOut();
-    router.replace("/login");
-  };
-
   const editarGasto = () => {
     if (!gastoSeleccionado) return;
     setEditingExpenseId(gastoSeleccionado.id);
@@ -409,190 +408,6 @@ export default function GastosScreen() {
     setSelectedCategoryId(gastoSeleccionado.category_id);
     setModalDetalleVisible(false);
     setModalNuevoVisible(true);
-  };
-
-  const abrirNuevaCategoria = () => {
-    setCategoriaEnEdicion(null);
-    setModalCategoriaVisible(true);
-  };
-
-  const abrirEditarCategoria = (categoria: Category) => {
-    setCategoriaEnEdicion({
-      id: categoria.id,
-      name: categoria.name,
-      icon: categoria.icon || "",
-    });
-    setModalCategoriaVisible(true);
-  };
-
-  const confirmarEliminarCategoria = (categoria: Category) => {
-    setCategoriaAEliminar(categoria);
-    setModalEliminarCategoriaVisible(true);
-  };
-
-  const ejecutarEliminacionCategoria = async () => {
-    if (!categoriaAEliminar) return;
-
-    try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const ownerId = (
-        categoriaAEliminar as Category & { user_id?: string | null }
-      ).user_id;
-
-      if (ownerId === user.id) {
-        const { error } = await supabase
-          .from("categories")
-          .update({ is_active: false })
-          .eq("id", categoriaAEliminar.id)
-          .eq("user_id", user.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase
-          .from("hidden_categories")
-          .insert([
-            { user_id: user.id, category_id: categoriaAEliminar.id },
-          ]);
-        if (error?.code !== "23505" && error) throw error;
-      }
-
-      setCategorias((prev) =>
-        prev.filter((categoria) => categoria.id !== categoriaAEliminar.id),
-      );
-      if (categoriaFiltroId === categoriaAEliminar.id) {
-        setCategoriaFiltroId("");
-      }
-    } catch (error: any) {
-      showAlert("Error al eliminar", error.message);
-    } finally {
-      setModalEliminarCategoriaVisible(false);
-      setCategoriaAEliminar(null);
-    }
-  };
-
-  const guardarCategoria = async (value: CategoryFormValue) => {
-    try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-
-      if (value.id) {
-        const existente = categorias.find((categoria) => categoria.id === value.id);
-        const esGlobal =
-          !(existente as Category & { user_id?: string | null }).user_id;
-
-        if (esGlobal) {
-          const payloadConUsuario = {
-            name: value.name,
-            icon: value.icon || null,
-            type: "expense",
-            user_id: user.id,
-          };
-          let insertResult = await supabase
-            .from("categories")
-            .insert([payloadConUsuario])
-            .select("*")
-            .single();
-
-          if (insertResult.error?.code === "PGRST204") {
-            const payloadSinUsuario = {
-              name: payloadConUsuario.name,
-              icon: payloadConUsuario.icon,
-            };
-            insertResult = await supabase
-              .from("categories")
-              .insert([payloadSinUsuario])
-              .select("*")
-              .single();
-          }
-          if (insertResult.error) throw insertResult.error;
-
-          const nuevaCategoria = insertResult.data as Category & {
-            user_id?: string | null;
-          };
-          await supabase
-            .from("transactions")
-            .update({ category_id: nuevaCategoria.id })
-            .eq("user_id", user.id)
-            .eq("category_id", value.id);
-
-          setCategorias((prev) =>
-            [...prev.filter((categoria) => categoria.id !== value.id), nuevaCategoria]
-              .sort((a, b) => a.name.localeCompare(b.name)),
-          );
-          setListaGastos((prev) =>
-            prev.map((gasto) =>
-              gasto.category_id === value.id
-                ? {
-                    ...gasto,
-                    category_id: nuevaCategoria.id,
-                    categories: {
-                      name: nuevaCategoria.name,
-                      icon: nuevaCategoria.icon || "",
-                    },
-                  }
-                : gasto,
-            ),
-          );
-        } else {
-          const payload = { name: value.name, icon: value.icon || null };
-          const { data, error } = await supabase
-            .from("categories")
-            .update(payload)
-            .eq("id", value.id)
-            .select("*")
-            .single();
-          if (error) throw error;
-          setCategorias((prev) =>
-            prev
-              .map((categoria) =>
-                categoria.id === value.id ? (data as Category) : categoria,
-              )
-              .sort((a, b) => a.name.localeCompare(b.name)),
-          );
-        }
-      } else {
-        const payloadConUsuario = {
-          name: value.name,
-          icon: value.icon || null,
-          type: "expense",
-          user_id: user.id,
-        };
-        let insertResult = await supabase
-          .from("categories")
-          .insert([payloadConUsuario])
-          .select("*")
-          .single();
-
-        if (insertResult.error?.code === "PGRST204") {
-          const payloadSinUsuario = {
-            name: payloadConUsuario.name,
-            icon: payloadConUsuario.icon,
-          };
-          insertResult = await supabase
-            .from("categories")
-            .insert([payloadSinUsuario])
-            .select("*")
-            .single();
-        }
-        if (insertResult.error) throw insertResult.error;
-
-        setCategorias((prev) =>
-          [...prev, insertResult.data as Category].sort((a, b) =>
-            a.name.localeCompare(b.name),
-          ),
-        );
-      }
-
-      setModalCategoriaVisible(false);
-      setCategoriaEnEdicion(null);
-    } catch (error: any) {
-      showAlert("Error con la categoría", error.message);
-    }
   };
 
   const gastosFiltrados = listaGastos.filter((gasto) => {
@@ -710,15 +525,29 @@ export default function GastosScreen() {
         ListHeaderComponent={
           <View style={styles.headerContainer}>
             <View style={styles.headerRow}>
-              <Text style={styles.headerTitle}>
-                Resumen de {getMonthLabel(mesActualKey)}
+              <View style={styles.profileIdentity}>
+                {accountAvatarUrl ? (
+                  <Image
+                    source={{ uri: accountAvatarUrl }}
+                    style={styles.profileAvatar}
+                  />
+                ) : (
+                  <View style={styles.profileAvatarFallback}>
+                    <Text style={styles.profileAvatarInitial}>
+                      {accountName.charAt(0).toUpperCase() || "U"}
+                    </Text>
+                  </View>
+                )}
+                <View style={styles.profileText}>
+                  <Text style={styles.profileName} numberOfLines={1}>
+                    {accountName}
+                  </Text>
+                  <Text style={styles.profileSubtitle}>Gastos</Text>
+                </View>
+              </View>
+              <Text style={styles.headerMonth}>
+                {getMonthLabel(mesActualKey)}
               </Text>
-              <TouchableOpacity
-                onPress={cerrarSesion}
-                style={styles.logoutBtn}
-              >
-                <Text style={styles.logoutText}>Salir</Text>
-              </TouchableOpacity>
             </View>
             <View style={styles.chartContainer}>
               <PieChart
@@ -761,16 +590,6 @@ export default function GastosScreen() {
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
-            <View style={styles.categoryActions}>
-              <Text style={styles.categoryActionsTitle}>Categorías</Text>
-              <TouchableOpacity
-                style={styles.categoryAddBtn}
-                onPress={abrirNuevaCategoria}
-                accessibilityLabel="Nueva categoría"
-              >
-                <Ionicons name="add" size={22} color="#FFFFFF" />
-              </TouchableOpacity>
-            </View>
             <View style={styles.categoryTabsContainer}>
               <TouchableOpacity
                 style={[
@@ -791,53 +610,30 @@ export default function GastosScreen() {
               {categorias.map((categoria) => {
                 const activa = categoriaFiltroId === categoria.id;
                 return (
-                  <View key={categoria.id} style={styles.categoryTabGroup}>
-                    <TouchableOpacity
-                      style={[
-                        styles.categoryTab,
-                        activa && styles.categoryTabActive,
-                      ]}
-                      onPress={() =>
-                        setCategoriaFiltroId(activa ? "" : categoria.id)
-                      }
-                    >
-                      {categoria.icon ? (
-                        <Text style={styles.categoryTabIcon}>
-                          {categoria.icon}
-                        </Text>
-                      ) : null}
-                      <Text
-                        style={[
-                          styles.categoryTabText,
-                          activa && styles.categoryTabTextActive,
-                        ]}
-                      >
-                        {categoria.name}
+                  <TouchableOpacity
+                    key={categoria.id}
+                    style={[
+                      styles.categoryTab,
+                      activa && styles.categoryTabActive,
+                    ]}
+                    onPress={() =>
+                      setCategoriaFiltroId(activa ? "" : categoria.id)
+                    }
+                  >
+                    {categoria.icon ? (
+                      <Text style={styles.categoryTabIcon}>
+                        {categoria.icon}
                       </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.categoryEditBtn}
-                      onPress={() => abrirEditarCategoria(categoria)}
-                      accessibilityLabel={`Editar categoría ${categoria.name}`}
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.categoryTabText,
+                        activa && styles.categoryTabTextActive,
+                      ]}
                     >
-                      <Ionicons
-                        name="pencil"
-                        size={14}
-                        color={activa ? "#FFFFFF" : "#94A3B8"}
-                      />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.categoryDeleteBtn}
-                      onPress={() => confirmarEliminarCategoria(categoria)}
-                      accessibilityLabel={`Eliminar categoría ${categoria.name}`}
-                    >
-                      <Ionicons
-                        name="trash"
-                        size={14}
-                        color="#EF4444"
-                      />
-                    </TouchableOpacity>
-                  </View>
+                      {categoria.name}
+                    </Text>
+                  </TouchableOpacity>
                 );
               })}
             </View>
@@ -940,31 +736,6 @@ export default function GastosScreen() {
         gasto={gastoSeleccionado}
       />
 
-      <ModalCategoria
-        visible={modalCategoriaVisible}
-        value={categoriaEnEdicion}
-        onClose={() => {
-          setModalCategoriaVisible(false);
-          setCategoriaEnEdicion(null);
-        }}
-        onSave={guardarCategoria}
-      />
-
-      <ModalConfirmarEliminacion
-        visible={modalEliminarCategoriaVisible}
-        onClose={() => {
-          setModalEliminarCategoriaVisible(false);
-          setCategoriaAEliminar(null);
-        }}
-        onConfirm={ejecutarEliminacionCategoria}
-        title="Eliminar categoría"
-        message={
-          categoriaAEliminar
-            ? `¿Estás seguro de que deseas eliminar "${categoriaAEliminar.name}"?`
-            : "¿Estás seguro de que deseas eliminar esta categoría?"
-        }
-      />
-
       <ModalConfirmarEliminacion
         visible={modalEliminarVisible}
         onClose={() => setModalEliminarVisible(false)}
@@ -989,22 +760,52 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 20,
+    marginBottom: 16,
   },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: "bold",
+  profileIdentity: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+  },
+  profileAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+  },
+  profileAvatarFallback: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#334155",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  profileAvatarInitial: {
     color: "#F8FAFC",
+    fontSize: 18,
+    fontWeight: "bold",
+  },
+  profileText: {
+    marginLeft: 10,
     flexShrink: 1,
   },
-  logoutBtn: {
-    backgroundColor: "#EF444420",
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+  profileName: {
+    color: "#F8FAFC",
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  profileSubtitle: {
+    color: "#94A3B8",
+    fontSize: 12,
+    marginTop: 2,
+  },
+  headerMonth: {
+    color: "#94A3B8",
+    fontSize: 13,
+    fontWeight: "600",
+    textTransform: "capitalize",
     marginLeft: 12,
   },
-  logoutText: { color: "#EF4444", fontWeight: "bold", fontSize: 14 },
   chartContainer: {
     backgroundColor: "#1E293B",
     borderRadius: 24,
@@ -1041,34 +842,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#334155",
   },
-  categoryActions: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  categoryActionsTitle: {
-    color: "#94A3B8",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  categoryAddBtn: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#3B82F6",
-    borderRadius: 18,
-  },
   categoryTabsContainer: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
     paddingBottom: 20,
-  },
-  categoryTabGroup: {
-    flexDirection: "row",
-    alignItems: "center",
   },
   categoryTab: {
     height: 38,
@@ -1083,24 +861,6 @@ const styles = StyleSheet.create({
   categoryTabActive: {
     backgroundColor: "#3B82F6",
     borderColor: "#3B82F6",
-  },
-  categoryEditBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: "#334155",
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: -8,
-  },
-  categoryDeleteBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: "#EF444420",
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: 4,
   },
   categoryTabIcon: { marginRight: 6, fontSize: 15 },
   categoryTabText: {
