@@ -1,6 +1,7 @@
 // src/app/(tabs)/gastos.tsx
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
+import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -684,6 +685,10 @@ export default function GastosScreen() {
 
   const chartPanel = (
     <View style={styles.chartContainer}>
+      <Text style={styles.chartTitle}>Distribución de gastos</Text>
+      <Text style={styles.chartSubtitle}>
+        Por categoría · {getMonthLabel(mesActualKey)}
+      </Text>{" "}
       <PieChart
         data={pieData}
         donut
@@ -717,6 +722,50 @@ export default function GastosScreen() {
         </View>
       )}
     </View>
+  );
+
+  const summaryCard = (
+    <LinearGradient
+      colors={["#2563EB", "#4F46E5", "#7C3AED"]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.summaryCard}
+    >
+      <View style={styles.summaryTop}>
+        <View>
+          <Text style={styles.summaryEyebrow}>RESUMEN DEL MES</Text>
+          <Text style={styles.summaryMonth}>{getMonthLabel(mesActualKey)}</Text>
+        </View>
+
+        <View style={styles.summaryIcon}>
+          <Ionicons name="wallet-outline" size={23} color="#FFFFFF" />
+        </View>
+      </View>
+
+      <Text style={styles.summaryLabel}>Total de gastos registrados</Text>
+
+      <Text style={styles.summaryAmount}>
+        $
+        {totalFiltrado.toLocaleString("es-AR", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}
+      </Text>
+
+      <View style={styles.summaryDivider} />
+
+      <View style={styles.summaryBottom}>
+        <View>
+          <Text style={styles.summarySmallLabel}>Movimientos</Text>
+          <Text style={styles.summarySmallValue}>{gastosFiltrados.length}</Text>
+        </View>
+
+        <View style={styles.summaryBottomRight}>
+          <Ionicons name="calendar-outline" size={16} color="#DBEAFE" />
+          <Text style={styles.summaryPeriod}>Período mensual</Text>
+        </View>
+      </View>
+    </LinearGradient>
   );
 
   const categoryFilters = (
@@ -797,8 +846,10 @@ export default function GastosScreen() {
         <View style={styles.desktopLayout}>
           <View style={styles.desktopLeft}>
             {profileHeader}
+            {summaryCard}
             {categoryFilters}
             <FlatList
+              style={styles.desktopTransactionsList}
               data={gastosFiltrados}
               keyExtractor={(item) => item.id}
               showsVerticalScrollIndicator
@@ -822,6 +873,7 @@ export default function GastosScreen() {
           ListHeaderComponent={
             <View style={styles.headerContainer}>
               {profileHeader}
+              {summaryCard}
               {chartPanel}
               {categoryFilters}
             </View>
@@ -938,8 +990,16 @@ export default function GastosScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0F172A" },
-  centerAll: { justifyContent: "center", alignItems: "center" },
+  container: {
+    flex: 1,
+    backgroundColor: "#0B1120",
+  },
+
+  centerAll: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
   listPadding: {
     padding: 20,
     paddingBottom: 100,
@@ -947,6 +1007,7 @@ const styles = StyleSheet.create({
     maxWidth: DesktopMaxWidth,
     alignSelf: "center",
   },
+
   desktopLayout: {
     width: "100%",
     maxWidth: 1180,
@@ -957,61 +1018,82 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 20,
   },
+
   desktopLeft: {
     flex: 1.25,
     minWidth: 420,
+    minHeight: 0,
+    flexDirection: "column",
+  },
+  desktopTransactionsList: {
+    flex: 1,
+    minHeight: 0,
   },
   desktopRight: {
     flex: 0.75,
     minWidth: 300,
   },
+
   desktopListPadding: {
     paddingBottom: 100,
   },
-  headerContainer: { marginBottom: 10 },
+
+  headerContainer: {
+    marginBottom: 10,
+  },
+
+  // HEADER
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 16,
+    marginBottom: 20,
   },
+
   profileIdentity: {
     flexDirection: "row",
     alignItems: "center",
     flex: 1,
   },
+
   profileAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
   },
+
   profileAvatarFallback: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: "#334155",
     justifyContent: "center",
     alignItems: "center",
   },
+
   profileAvatarInitial: {
     color: "#F8FAFC",
     fontSize: 18,
     fontWeight: "bold",
   },
+
   profileText: {
-    marginLeft: 10,
+    marginLeft: 12,
     flexShrink: 1,
   },
+
   profileName: {
     color: "#F8FAFC",
     fontSize: 15,
     fontWeight: "700",
   },
+
   profileSubtitle: {
     color: "#94A3B8",
     fontSize: 12,
-    marginTop: 2,
+    marginTop: 3,
   },
+
   headerMonth: {
     color: "#94A3B8",
     fontSize: 13,
@@ -1019,22 +1101,132 @@ const styles = StyleSheet.create({
     textTransform: "capitalize",
     marginLeft: 12,
   },
+
+  // TARJETA DE RESUMEN
+  summaryCard: {
+    borderRadius: 22,
+    padding: 22,
+    marginBottom: 22,
+    overflow: "hidden",
+    shadowColor: "#4F46E5",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.22,
+    shadowRadius: 16,
+    elevation: 6,
+  },
+
+  summaryTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+
+  summaryEyebrow: {
+    color: "#DBEAFE",
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.4,
+  },
+
+  summaryMonth: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "600",
+    marginTop: 5,
+    textTransform: "capitalize",
+  },
+
+  summaryIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.16)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  summaryLabel: {
+    color: "#DBEAFE",
+    fontSize: 13,
+    marginTop: 24,
+  },
+
+  summaryAmount: {
+    color: "#FFFFFF",
+    fontSize: 30,
+    fontWeight: "800",
+    marginTop: 5,
+  },
+
+  summaryDivider: {
+    height: 1,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    marginVertical: 18,
+  },
+
+  summaryBottom: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+
+  summarySmallLabel: {
+    color: "#DBEAFE",
+    fontSize: 12,
+  },
+
+  summarySmallValue: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontWeight: "700",
+    marginTop: 3,
+  },
+
+  summaryBottomRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+
+  summaryPeriod: {
+    color: "#DBEAFE",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+
+  // GRÁFICO
   chartContainer: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#172338",
     borderRadius: 24,
     padding: 24,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 24,
+    borderWidth: 1,
+    borderColor: "rgba(148,163,184,0.10)",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 15,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.16,
+    shadowRadius: 14,
+    elevation: 4,
   },
-  centerLabel: { justifyContent: "center", alignItems: "center" },
-  centerLabelValue: { fontSize: 22, fontWeight: "bold", color: "#F8FAFC" },
-  centerLabelText: { fontSize: 14, color: "#94A3B8" },
+
+  centerLabel: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  centerLabelValue: {
+    fontSize: 22,
+    fontWeight: "bold",
+    color: "#F8FAFC",
+  },
+
+  centerLabelText: {
+    fontSize: 14,
+    color: "#94A3B8",
+  },
+
   leyendaContainer: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -1042,121 +1234,206 @@ const styles = StyleSheet.create({
     marginTop: 24,
     gap: 12,
   },
-  leyendaItem: { flexDirection: "row", alignItems: "center" },
-  colorIndicatorSmall: { width: 8, height: 8, borderRadius: 4, marginRight: 6 },
-  leyendaText: { color: "#94A3B8", fontSize: 13 },
+
+  leyendaItem: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+
+  colorIndicatorSmall: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 6,
+  },
+
+  leyendaText: {
+    color: "#94A3B8",
+    fontSize: 13,
+  },
+
+  // BUSCADOR Y FILTROS
   searchInput: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#172338",
     color: "#F8FAFC",
     padding: 16,
-    borderRadius: 16,
+    borderRadius: 15,
     fontSize: 15,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "rgba(148,163,184,0.15)",
   },
+
   filterRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 12,
   },
-  filterTrigger: { backgroundColor: "#1E293B" },
+
+  filterTrigger: {
+    backgroundColor: "#1E2D45",
+  },
+
   clearFiltersBtn: {
     height: 44,
     justifyContent: "center",
     paddingHorizontal: 8,
   },
-  clearFiltersText: { color: "#7FB0FF", fontSize: 14, fontWeight: "600" },
-  chipsWrap: { marginBottom: 16 },
-  cardSummary: {
-    backgroundColor: "#1E293B",
-    borderRadius: 16,
-    padding: 16,
+
+  clearFiltersText: {
+    color: "#78A9FF",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+
+  chipsWrap: {
     marginBottom: 16,
   },
+
+  // RESUMEN DE TARJETAS
+  cardSummary: {
+    backgroundColor: "#172338",
+    borderRadius: 18,
+    padding: 18,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "rgba(148,163,184,0.10)",
+  },
+
   cardSummaryHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 12,
   },
+
   cardSummaryTitle: {
     color: "#F8FAFC",
     fontSize: 16,
     fontWeight: "700",
   },
+
   cardSummaryTotal: {
-    color: "#60A5FA",
+    color: "#78A9FF",
     fontSize: 18,
     fontWeight: "800",
   },
+
   cardSummaryRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     paddingVertical: 6,
   },
+
   cardSummaryLabel: {
     color: "#CBD5E1",
     fontSize: 14,
   },
+
   cardSummaryAmount: {
     color: "#F8FAFC",
     fontSize: 14,
     fontWeight: "700",
   },
+
   cardDueList: {
     borderTopWidth: 1,
     borderTopColor: "#334155",
     marginTop: 8,
     paddingTop: 10,
   },
+
   cardDueText: {
     color: "#FBBF24",
     fontSize: 13,
     lineHeight: 20,
   },
+
+  // TÍTULOS Y TRANSACCIONES
   sectionTitle: {
     fontSize: 20,
-    fontWeight: "600",
+    fontWeight: "700",
     color: "#F8FAFC",
     marginBottom: 16,
   },
-  emptyText: { color: "#94A3B8", textAlign: "center", marginTop: 20 },
+
+  emptyText: {
+    color: "#94A3B8",
+    textAlign: "center",
+    marginTop: 20,
+  },
+
   card: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#1E293B",
-    padding: 16,
-    borderRadius: 16,
+    backgroundColor: "#172338",
+    padding: 18,
+    borderRadius: 18,
     marginBottom: 12,
+    borderWidth: 1,
+    borderColor: "rgba(148,163,184,0.10)",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  cardLeft: { flexDirection: "row", alignItems: "center", flex: 1 },
-  cardTextContainer: { flex: 1, paddingRight: 8 },
-  colorIndicator: { width: 12, height: 12, borderRadius: 6, marginRight: 16 },
+
+  cardLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+  },
+
+  cardTextContainer: {
+    flex: 1,
+    paddingRight: 8,
+  },
+
+  colorIndicator: {
+    width: 11,
+    height: 34,
+    borderRadius: 8,
+    marginRight: 14,
+  },
+
   cardTitle: {
-    fontSize: 16,
-    fontWeight: "600",
+    fontSize: 15,
+    fontWeight: "700",
     color: "#F8FAFC",
-    marginBottom: 4,
+    marginBottom: 6,
   },
-  cardSubtitle: { fontSize: 13, color: "#94A3B8", textTransform: "capitalize" },
-  cardRight: { flexDirection: "row", alignItems: "center" },
+
+  cardSubtitle: {
+    fontSize: 12,
+    color: "#94A3B8",
+    textTransform: "capitalize",
+  },
+
+  cardRight: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+
   cardAmount: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#EF4444",
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#FB7185",
     marginRight: 12,
   },
+
   deleteBtn: {
-    backgroundColor: "#EF444420",
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    backgroundColor: "rgba(251,113,133,0.12)",
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
   },
+
+  // BOTONES FLOTANTES
   fabContainer: {
     position: "absolute",
     bottom: 24,
@@ -1164,20 +1441,27 @@ const styles = StyleSheet.create({
     gap: 16,
     alignItems: "center",
   },
+
   fab: {
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: "#3B82F6",
+    backgroundColor: "#4F8CFF",
     justifyContent: "center",
     alignItems: "center",
     elevation: 5,
-    shadowColor: "#000",
+    shadowColor: "#4F8CFF",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
-    shadowRadius: 4,
+    shadowRadius: 8,
   },
-  fabIcon: { fontSize: 32, color: "#FFF", lineHeight: 36 },
+
+  fabIcon: {
+    fontSize: 32,
+    color: "#FFF",
+    lineHeight: 36,
+  },
+
   fabVoice: {
     width: 60,
     height: 60,
@@ -1186,44 +1470,59 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     elevation: 5,
-    shadowColor: "#000",
+    shadowColor: "#8B5CF6",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
-    shadowRadius: 4,
+    shadowRadius: 8,
   },
-  fabRecording: { backgroundColor: "#EF4444", transform: [{ scale: 1.1 }] },
+
+  fabRecording: {
+    backgroundColor: "#EF4444",
+    transform: [{ scale: 1.1 }],
+  },
+
   voiceStatusBadge: {
     position: "absolute",
     right: 72,
     top: 12,
-    backgroundColor: "#1E293B",
+    backgroundColor: "#1E2D45",
     borderWidth: 1,
     borderColor: "#334155",
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
   },
+
   voiceStatusBadgeRecording: {
     borderColor: "#EF4444",
   },
+
   voiceStatusText: {
     color: "#F8FAFC",
     fontSize: 13,
     fontWeight: "600",
   },
+
+  // MODALES
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.7)",
     justifyContent: "center",
     padding: 20,
   },
-  keyboardAvoiding: { width: "100%", alignItems: "center" },
+
+  keyboardAvoiding: {
+    width: "100%",
+    alignItems: "center",
+  },
+
   modalContent: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#172338",
     width: "100%",
     borderRadius: 24,
     padding: 24,
   },
+
   modalTitle: {
     fontSize: 22,
     fontWeight: "bold",
@@ -1231,6 +1530,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     textAlign: "center",
   },
+
   modalText: {
     fontSize: 15,
     color: "#94A3B8",
@@ -1238,16 +1538,18 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 24,
   },
+
   input: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#0B1120",
     color: "#F8FAFC",
     padding: 16,
     borderRadius: 12,
     marginBottom: 16,
     fontSize: 16,
   },
+
   datePickerBtn: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#0B1120",
     padding: 16,
     borderRadius: 12,
     marginBottom: 16,
@@ -1255,51 +1557,106 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#334155",
   },
-  datePickerText: { color: "#F8FAFC", fontSize: 16, fontWeight: "500" },
+
+  datePickerText: {
+    color: "#F8FAFC",
+    fontSize: 16,
+    fontWeight: "500",
+  },
+
   labelCategoria: {
     color: "#94A3B8",
     fontSize: 14,
     marginBottom: 8,
     marginTop: 4,
   },
+
   categoriasContainer: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
     marginBottom: 20,
   },
+
   chip: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#0B1120",
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: "#334155",
   },
-  chipActive: { backgroundColor: "#3B82F6", borderColor: "#3B82F6" },
-  chipText: { color: "#94A3B8", fontSize: 14, fontWeight: "500" },
-  chipTextActive: { color: "#FFF", fontWeight: "bold" },
-  modalButtons: { flexDirection: "row", gap: 12, marginTop: 8 },
-  btn: { flex: 1, padding: 16, borderRadius: 12, alignItems: "center" },
-  btnCancel: { backgroundColor: "#334155" },
-  btnSave: { backgroundColor: "#3B82F6" },
-  btnTextCancel: { color: "#F8FAFC", fontWeight: "600" },
-  btnTextSave: { color: "#FFF", fontWeight: "bold" },
+
+  chipActive: {
+    backgroundColor: "#4F8CFF",
+    borderColor: "#4F8CFF",
+  },
+
+  chipText: {
+    color: "#94A3B8",
+    fontSize: 14,
+    fontWeight: "500",
+  },
+
+  chipTextActive: {
+    color: "#FFF",
+    fontWeight: "bold",
+  },
+
+  modalButtons: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 8,
+  },
+
+  btn: {
+    flex: 1,
+    padding: 16,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+
+  btnCancel: {
+    backgroundColor: "#334155",
+  },
+
+  btnSave: {
+    backgroundColor: "#4F8CFF",
+  },
+
+  btnTextCancel: {
+    color: "#F8FAFC",
+    fontWeight: "600",
+  },
+
+  btnTextSave: {
+    color: "#FFF",
+    fontWeight: "bold",
+  },
+
+  // DETALLE DEL GASTO
   detailBox: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#0B1120",
     borderRadius: 16,
     padding: 16,
     marginBottom: 24,
   },
+
   detailRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#1E293B",
+    borderBottomColor: "#1E2D45",
   },
-  detailLabel: { fontSize: 14, color: "#94A3B8", fontWeight: "500" },
+
+  detailLabel: {
+    fontSize: 14,
+    color: "#94A3B8",
+    fontWeight: "500",
+  },
+
   detailValue: {
     fontSize: 15,
     color: "#F8FAFC",
@@ -1307,11 +1664,31 @@ const styles = StyleSheet.create({
     maxWidth: "65%",
     textAlign: "right",
   },
+
   btnCerrar: {
-    backgroundColor: "#3B82F6",
+    backgroundColor: "#4F8CFF",
     padding: 16,
     borderRadius: 12,
     alignItems: "center",
   },
-  btnCerrarText: { color: "#FFF", fontWeight: "bold", fontSize: 16 },
+
+  btnCerrarText: {
+    color: "#FFF",
+    fontWeight: "bold",
+    fontSize: 16,
+  },
+  chartTitle: {
+    color: "#F8FAFC",
+    fontSize: 17,
+    fontWeight: "700",
+    alignSelf: "flex-start",
+    marginBottom: 5,
+  },
+
+  chartSubtitle: {
+    color: "#94A3B8",
+    fontSize: 12,
+    alignSelf: "flex-start",
+    marginBottom: 18,
+  },
 });
