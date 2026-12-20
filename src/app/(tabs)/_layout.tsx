@@ -1,61 +1,94 @@
-// src/app/(tabs)/_layout.tsx
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { Platform, useWindowDimensions } from "react-native";
-import { DesktopMaxWidth } from "../../constants/theme";
+import { Platform } from "react-native";
+import { Palette } from "../../constants/theme";
 
 export default function TabsLayout() {
-  const { width } = useWindowDimensions();
-  const horizontalInset =
-    width > DesktopMaxWidth ? (width - DesktopMaxWidth) / 2 : 0;
+  const isWeb = Platform.OS === "web";
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor: "#0F172A" },
-        tabBarActiveTintColor: "#3B82F6", // Color azul estilo Tailwind para la pestaña activa
+
+        sceneStyle: {
+          backgroundColor: Palette.background,
+        },
+
+        tabBarActiveTintColor: Palette.primary,
+        tabBarInactiveTintColor: Palette.textMuted,
+
         tabBarStyle: {
-          backgroundColor: "#1E293B",
-          borderTopColor: "#334155",
-          paddingTop: 6,
-          paddingBottom: Platform.OS === "web" ? 10 : 6,
-          ...(Platform.OS === "web" ? { height: 64 } : {}),
-          ...(horizontalInset > 0
-            ? { paddingHorizontal: horizontalInset }
+          backgroundColor: Palette.surface,
+          borderTopColor: Palette.border,
+          borderTopWidth: 1,
+
+          height: isWeb ? 72 : 64,
+          paddingTop: 8,
+          paddingBottom: isWeb ? 12 : 6,
+
+          elevation: 0,
+          shadowOpacity: 0,
+
+          ...(isWeb
+            ? {
+                width: "100%",
+                maxWidth: 1180,
+                alignSelf: "center",
+              }
             : {}),
+        },
+
+        tabBarItemStyle: {
+          marginHorizontal: 5,
+          borderRadius: 14,
+        },
+
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontWeight: "600",
+          marginTop: 2,
         },
       }}
     >
-      {/* Pestaña 1: Gastos */}
       <Tabs.Screen
         name="gastos"
         options={{
           title: "Gastos",
-          tabBarIcon: ({ color }) => (
-            <Ionicons name="wallet-outline" size={24} color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? "wallet" : "wallet-outline"}
+              size={22}
+              color={color}
+            />
           ),
         }}
       />
 
-      {/* Pestaña 2: Reportes (Esta es la que te desapareció) */}
       <Tabs.Screen
         name="reportes"
         options={{
           title: "Reportes",
-          tabBarIcon: ({ color }) => (
-            <Ionicons name="pie-chart-outline" size={24} color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? "pie-chart" : "pie-chart-outline"}
+              size={22}
+              color={color}
+            />
           ),
         }}
       />
 
-      {/* Pestaña 3: Configuración */}
       <Tabs.Screen
         name="configuracion"
         options={{
           title: "Configuración",
-          tabBarIcon: ({ color }) => (
-            <Ionicons name="settings-outline" size={24} color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? "settings" : "settings-outline"}
+              size={22}
+              color={color}
+            />
           ),
         }}
       />
