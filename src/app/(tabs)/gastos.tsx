@@ -44,6 +44,8 @@ interface Transaction {
   created_at: string;
   category_id: string | null;
   payment_method_id: string | null;
+  card_brand: string | null;
+  payment_due_month: string | null;
   categories: { name: string; icon: string };
 }
 
@@ -82,6 +84,11 @@ const NOMBRES_MESES = [
 
 const toLocalISODate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const getNextMonthKey = (date: Date) => {
+  const nextMonth = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+  return `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, "0")}`;
+};
 
 const normalizeCategoryName = (name: string) =>
   name
@@ -125,6 +132,8 @@ export default function GastosScreen() {
   const [date, setDate] = useState(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
+  const [cardBrand, setCardBrand] = useState("");
+  const [paymentDueMonth, setPaymentDueMonth] = useState("");
 
   // 2. INICIALIZAMOS LA LÓGICA DE AUDIO E IA INYECTANDO LAS CATEGORÍAS
   const {
@@ -275,7 +284,17 @@ export default function GastosScreen() {
       setDescription(result.description);
       setAmount(result.amount);
       setDate(result.date);
-      if (result.categoryId) setSelectedCategoryId(result.categoryId);
+      if (result.categoryId) {
+        setSelectedCategoryId(result.categoryId);
+        const category = categorias.find(
+          (categoria) => categoria.id === result.categoryId,
+        );
+        if (
+          normalizeCategoryName(category?.name || "") === "tarjetas"
+        ) {
+          setPaymentDueMonth(getNextMonthKey(result.date));
+        }
+      }
 
       setModalNuevoVisible(true);
     }
@@ -314,6 +333,12 @@ export default function GastosScreen() {
     }
   };
 
+  const selectedCategory = categorias.find(
+    (categoria) => categoria.id === selectedCategoryId,
+  );
+  const showCardFields =
+    normalizeCategoryName(selectedCategory?.name || "") === "tarjetas";
+
   const agregarGasto = async () => {
     if (!description || !amount) {
       showAlert(
@@ -337,6 +362,10 @@ export default function GastosScreen() {
           amount: parseFloat(amount),
           date: fechaDB,
           category_id: selectedCategoryId || null,
+          card_brand: showCardFields ? cardBrand || null : null,
+          payment_due_month: showCardFields
+            ? paymentDueMonth || null
+            : null,
         };
         const { data, error } = await supabase
           .from("transactions")
@@ -362,6 +391,10 @@ export default function GastosScreen() {
         setDescription("");
         setAmount("");
         setDate(new Date());
+        setCardBrand("");
+        setPaymentDueMonth("");
+        setCardBrand("");
+        setPaymentDueMonth("");
         setModalNuevoVisible(false);
         Keyboard.dismiss();
         return;
@@ -374,6 +407,10 @@ export default function GastosScreen() {
         date: fechaDB,
         category_id: selectedCategoryId || null,
         payment_method_id: null,
+        card_brand: showCardFields ? cardBrand || null : null,
+        payment_due_month: showCardFields
+          ? paymentDueMonth || null
+          : null,
       };
 
       const { data, error } = await supabase
@@ -392,6 +429,8 @@ export default function GastosScreen() {
       setDescription("");
       setAmount("");
       setDate(new Date());
+      setCardBrand("");
+      setPaymentDueMonth("");
       setModalNuevoVisible(false);
       Keyboard.dismiss();
     } catch (error: any) {
@@ -442,6 +481,8 @@ export default function GastosScreen() {
     setAmount(String(gastoSeleccionado.amount));
     setDate(new Date(`${gastoSeleccionado.date}T00:00:00`));
     setSelectedCategoryId(gastoSeleccionado.category_id || "");
+    setCardBrand(gastoSeleccionado.card_brand || "");
+    setPaymentDueMonth(gastoSeleccionado.payment_due_month || "");
     setModalDetalleVisible(false);
     setModalNuevoVisible(true);
   };
@@ -470,6 +511,44 @@ export default function GastosScreen() {
       gasto.date.includes(query)
     );
   });
+
+  const tarjetaSeleccionada =
+    categorias.find(
+      (categoria) =>
+        categoria.id === categoriaFiltroId &&
+        normalizeCategoryName(categoria.name) === "tarjetas",
+    ) !== undefined;
+
+  const tarjetasPorMarca = tarjetaSeleccionada
+    ? gastosFiltrados.reduce(
+        (totales, gasto) => {
+          const brand = gasto.card_brand || "Sin especificar";
+          totales[brand] = (totales[brand] || 0) + Number(gasto.amount);
+          return totales;
+        },
+        {} as Record<string, number>,
+      )
+    : {};
+
+  const totalTarjetas = Object.values(tarjetasPorMarca).reduce(
+    (total, amount) => total + amount,
+    0,
+  );
+
+  const mesesPagoTarjetas = tarjetaSeleccionada
+    ? gastosFiltrados.reduce(
+        (totales, gasto) => {
+          const month =
+            gasto.payment_due_month ||
+            getNextMonthKey(
+              new Date(`${gasto.date}T00:00:00`),
+            );
+          totales[month] = (totales[month] || 0) + Number(gasto.amount);
+          return totales;
+        },
+        {} as Record<string, number>,
+      )
+    : {};
 
   const gastosAgrupados = gastosFiltrados.reduce(
     (acc, curr) => {
@@ -672,6 +751,36 @@ export default function GastosScreen() {
           );
         })}
       </View>
+      {tarjetaSeleccionada && (
+        <View style={styles.cardSummary}>
+          <View style={styles.cardSummaryHeader}>
+            <Text style={styles.cardSummaryTitle}>Resumen de Tarjetas</Text>
+            <Text style={styles.cardSummaryTotal}>
+              ${totalTarjetas.toLocaleString("es-AR")}
+            </Text>
+          </View>
+          {Object.entries(tarjetasPorMarca).map(([brand, amount]) => (
+            <View key={brand} style={styles.cardSummaryRow}>
+              <Text style={styles.cardSummaryLabel}>{brand}</Text>
+              <Text style={styles.cardSummaryAmount}>
+                ${amount.toLocaleString("es-AR")}
+              </Text>
+            </View>
+          ))}
+          {Object.keys(mesesPagoTarjetas).length > 0 && (
+            <View style={styles.cardDueList}>
+              {Object.entries(mesesPagoTarjetas)
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([month, amount]) => (
+                  <Text key={month} style={styles.cardDueText}>
+                    Pago {getMonthLabel(month)}: $
+                    {amount.toLocaleString("es-AR")}
+                  </Text>
+                ))}
+            </View>
+          )}
+        </View>
+      )}
       <Text style={styles.sectionTitle}>
         {searchQuery || categoriaFiltroId
           ? "Resultados de la búsqueda"
@@ -792,6 +901,11 @@ export default function GastosScreen() {
         setSelectedCategoryId={setSelectedCategoryId}
         showDatePicker={showDatePicker}
         setShowDatePicker={setShowDatePicker}
+        showCardFields={showCardFields}
+        cardBrand={cardBrand}
+        setCardBrand={setCardBrand}
+        paymentDueMonth={paymentDueMonth}
+        setPaymentDueMonth={setPaymentDueMonth}
       />
 
       <ModalDetalleGasto
@@ -955,6 +1069,53 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   categoryTabTextActive: { color: "#FFFFFF" },
+  cardSummary: {
+    backgroundColor: "#1E293B",
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+  },
+  cardSummaryHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  cardSummaryTitle: {
+    color: "#F8FAFC",
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  cardSummaryTotal: {
+    color: "#60A5FA",
+    fontSize: 18,
+    fontWeight: "800",
+  },
+  cardSummaryRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 6,
+  },
+  cardSummaryLabel: {
+    color: "#CBD5E1",
+    fontSize: 14,
+  },
+  cardSummaryAmount: {
+    color: "#F8FAFC",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  cardDueList: {
+    borderTopWidth: 1,
+    borderTopColor: "#334155",
+    marginTop: 8,
+    paddingTop: 10,
+  },
+  cardDueText: {
+    color: "#FBBF24",
+    fontSize: 13,
+    lineHeight: 20,
+  },
   sectionTitle: {
     fontSize: 20,
     fontWeight: "600",

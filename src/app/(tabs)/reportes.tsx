@@ -30,6 +30,8 @@ interface Transaction {
   date: string;
   created_at: string; // <-- Agregamos este campo para extraer el horario
   category_id: string;
+  card_brand: string | null;
+  payment_due_month: string | null;
   categories: { name: string; icon: string };
 }
 
@@ -259,6 +261,29 @@ export default function ReportesScreen() {
     );
   });
 
+  const categoriaTarjetasSeleccionada =
+    categorias.find(
+      (categoria) =>
+        categoria.id === categoriaFiltroId &&
+        normalizeCategoryName(categoria.name) === "tarjetas",
+    ) !== undefined;
+
+  const tarjetasPorMarca = categoriaTarjetasSeleccionada
+    ? gastosFiltrados.reduce(
+        (totales, gasto) => {
+          const brand = gasto.card_brand || "Sin especificar";
+          totales[brand] = (totales[brand] || 0) + Number(gasto.amount);
+          return totales;
+        },
+        {} as Record<string, number>,
+      )
+    : {};
+
+  const totalTarjetas = Object.values(tarjetasPorMarca).reduce(
+    (total, amount) => total + amount,
+    0,
+  );
+
   const totalMes = gastosFiltrados.reduce(
     (acc, curr) => acc + Number(curr.amount),
     0,
@@ -442,6 +467,25 @@ export default function ReportesScreen() {
               </View>
           </View>
         </View>
+
+        {categoriaTarjetasSeleccionada && (
+          <View style={styles.cardSummary}>
+            <View style={styles.cardSummaryHeader}>
+              <Text style={styles.cardSummaryTitle}>Resumen de Tarjetas</Text>
+              <Text style={styles.cardSummaryTotal}>
+                ${totalTarjetas.toLocaleString("es-AR")}
+              </Text>
+            </View>
+            {Object.entries(tarjetasPorMarca).map(([brand, amount]) => (
+              <View key={brand} style={styles.cardSummaryRow}>
+                <Text style={styles.cardSummaryLabel}>{brand}</Text>
+                <Text style={styles.cardSummaryAmount}>
+                  ${amount.toLocaleString("es-AR")}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
 
         {isDesktopLayout ? (
           <View style={styles.desktopLayout}>
@@ -761,6 +805,24 @@ export default function ReportesScreen() {
                         {modalConfig.gasto.categories?.name || "Desconocido"}
                       </Text>
                     </View>
+                    {modalConfig.gasto.card_brand && (
+                      <View style={styles.detailRow}>
+                        <Text style={styles.detailLabel}>Tipo de tarjeta:</Text>
+                        <Text style={styles.detailValue}>
+                          {modalConfig.gasto.card_brand}
+                        </Text>
+                      </View>
+                    )}
+                    {modalConfig.gasto.payment_due_month && (
+                      <View style={styles.detailRow}>
+                        <Text style={styles.detailLabel}>Mes de pago:</Text>
+                        <Text style={styles.detailValue}>
+                          {getMonthLabel(
+                            modalConfig.gasto.payment_due_month,
+                          )}
+                        </Text>
+                      </View>
+                    )}
                   </View>
                 </>
               )}
@@ -850,6 +912,39 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   monthArrowText: { color: "#F8FAFC", fontSize: 30, lineHeight: 32 },
+  cardSummary: {
+    backgroundColor: "#1E293B",
+    borderRadius: 16,
+    padding: 16,
+    marginHorizontal: 24,
+    marginBottom: 16,
+  },
+  cardSummaryHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  cardSummaryTitle: {
+    color: "#F8FAFC",
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  cardSummaryTotal: {
+    color: "#60A5FA",
+    fontSize: 18,
+    fontWeight: "800",
+  },
+  cardSummaryRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 5,
+  },
+  cardSummaryLabel: { color: "#CBD5E1", fontSize: 14 },
+  cardSummaryAmount: {
+    color: "#F8FAFC",
+    fontSize: 14,
+    fontWeight: "700",
+  },
   monthSelector: {
     flex: 1,
     height: 44,
