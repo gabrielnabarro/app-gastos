@@ -90,6 +90,11 @@ const getNextMonthKey = (date: Date) => {
   return `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, "0")}`;
 };
 
+const isCardCategory = (name: string) => {
+  const normalized = normalizeCategoryName(name);
+  return normalized === "tarjeta" || normalized === "tarjetas";
+};
+
 const normalizeCategoryName = (name: string) =>
   name
     .normalize("NFD")
@@ -290,7 +295,7 @@ export default function GastosScreen() {
           (categoria) => categoria.id === result.categoryId,
         );
         if (
-          normalizeCategoryName(category?.name || "") === "tarjetas"
+          isCardCategory(category?.name || "")
         ) {
           setPaymentDueMonth(getNextMonthKey(result.date));
         }
@@ -337,13 +342,21 @@ export default function GastosScreen() {
     (categoria) => categoria.id === selectedCategoryId,
   );
   const showCardFields =
-    normalizeCategoryName(selectedCategory?.name || "") === "tarjetas";
+    isCardCategory(selectedCategory?.name || "");
 
   const agregarGasto = async () => {
     if (!description || !amount) {
       showAlert(
         "Datos incompletos",
         "Por favor completa la descripción y el monto.",
+      );
+      return;
+    }
+
+    if (showCardFields && (!cardBrand || !paymentDueMonth)) {
+      showAlert(
+        "Datos de tarjeta incompletos",
+        "Seleccioná el tipo de tarjeta y el mes de pago.",
       );
       return;
     }
@@ -391,8 +404,6 @@ export default function GastosScreen() {
         setDescription("");
         setAmount("");
         setDate(new Date());
-        setCardBrand("");
-        setPaymentDueMonth("");
         setCardBrand("");
         setPaymentDueMonth("");
         setModalNuevoVisible(false);
@@ -516,7 +527,7 @@ export default function GastosScreen() {
     categorias.find(
       (categoria) =>
         categoria.id === categoriaFiltroId &&
-        normalizeCategoryName(categoria.name) === "tarjetas",
+        isCardCategory(categoria.name),
     ) !== undefined;
 
   const tarjetasPorMarca = tarjetaSeleccionada
@@ -872,7 +883,18 @@ export default function GastosScreen() {
 
         <TouchableOpacity
           style={styles.fab}
-          onPress={() => setModalNuevoVisible(true)}
+          onPress={() => {
+            setCardBrand("");
+            const category = categorias.find(
+              (categoria) => categoria.id === selectedCategoryId,
+            );
+            setPaymentDueMonth(
+              isCardCategory(category?.name || "")
+                ? getNextMonthKey(date)
+                : "",
+            );
+            setModalNuevoVisible(true);
+          }}
         >
           <Text style={styles.fabIcon}>+</Text>
         </TouchableOpacity>
@@ -886,6 +908,8 @@ export default function GastosScreen() {
           setDescription("");
           setAmount("");
           setDate(new Date());
+          setCardBrand("");
+          setPaymentDueMonth("");
         }}
         onSave={agregarGasto}
         title={editingExpenseId ? "Editar Gasto" : "Nuevo Gasto"}

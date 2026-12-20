@@ -65,6 +65,11 @@ const normalizeCategoryName = (name: string) =>
     .trim()
     .toLowerCase();
 
+const isCardCategory = (name: string) => {
+  const normalized = normalizeCategoryName(name);
+  return normalized === "tarjeta" || normalized === "tarjetas";
+};
+
 const deduplicateCategories = (
   categories: Category[],
   hiddenIds: string[],
@@ -265,7 +270,7 @@ export default function ReportesScreen() {
     categorias.find(
       (categoria) =>
         categoria.id === categoriaFiltroId &&
-        normalizeCategoryName(categoria.name) === "tarjetas",
+        isCardCategory(categoria.name),
     ) !== undefined;
 
   const tarjetasPorMarca = categoriaTarjetasSeleccionada
@@ -283,6 +288,29 @@ export default function ReportesScreen() {
     (total, amount) => total + amount,
     0,
   );
+
+  const pagosPorMes = categoriaTarjetasSeleccionada
+    ? gastosFiltrados.reduce(
+        (totales, gasto) => {
+          const month =
+            gasto.payment_due_month ||
+            (() => {
+              const date = new Date(`${gasto.date}T00:00:00`);
+              const nextMonth = new Date(
+                date.getFullYear(),
+                date.getMonth() + 1,
+                1,
+              );
+              return `${nextMonth.getFullYear()}-${String(
+                nextMonth.getMonth() + 1,
+              ).padStart(2, "0")}`;
+            })();
+          totales[month] = (totales[month] || 0) + Number(gasto.amount);
+          return totales;
+        },
+        {} as Record<string, number>,
+      )
+    : {};
 
   const totalMes = gastosFiltrados.reduce(
     (acc, curr) => acc + Number(curr.amount),
@@ -484,6 +512,18 @@ export default function ReportesScreen() {
                 </Text>
               </View>
             ))}
+            {Object.keys(pagosPorMes).length > 0 && (
+              <View style={styles.cardDueList}>
+                {Object.entries(pagosPorMes)
+                  .sort(([a], [b]) => a.localeCompare(b))
+                  .map(([month, amount]) => (
+                    <Text key={month} style={styles.cardDueText}>
+                      Pago {getMonthLabel(month)}: $
+                      {amount.toLocaleString("es-AR")}
+                    </Text>
+                  ))}
+              </View>
+            )}
           </View>
         )}
 
@@ -944,6 +984,17 @@ const styles = StyleSheet.create({
     color: "#F8FAFC",
     fontSize: 14,
     fontWeight: "700",
+  },
+  cardDueList: {
+    borderTopWidth: 1,
+    borderTopColor: "#334155",
+    marginTop: 8,
+    paddingTop: 10,
+  },
+  cardDueText: {
+    color: "#FBBF24",
+    fontSize: 13,
+    lineHeight: 20,
   },
   monthSelector: {
     flex: 1,

@@ -207,7 +207,8 @@ export default function ModalNuevoGasto({
                         cat.name.normalize("NFD")
                           .replace(/[\u0300-\u036f]/g, "")
                           .trim()
-                          .toLowerCase() === "tarjetas"
+                          .toLowerCase()
+                          .match(/^tarjetas?$/)
                       ) {
                         const nextMonth = new Date(
                           date.getFullYear(),
