@@ -16,7 +16,7 @@ export interface Transaction {
   amount: number;
   date: string;
   created_at: string;
-  category_id: string;
+  category_id: string | null;
   payment_method_id: string | null;
   categories: { name: string; icon: string };
 }

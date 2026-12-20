@@ -74,6 +74,8 @@ export default function ModalCategoria({
                 placeholderTextColor="#94A3B8"
                 value={name}
                 onChangeText={setName}
+                returnKeyType="done"
+                onSubmitEditing={guardar}
               />
               <TextInput
                 style={styles.input}
@@ -82,6 +84,8 @@ export default function ModalCategoria({
                 value={icon}
                 onChangeText={setIcon}
                 maxLength={3}
+                returnKeyType="done"
+                onSubmitEditing={guardar}
               />
               <View style={styles.buttons}>
                 <TouchableOpacity

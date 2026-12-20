@@ -83,11 +83,20 @@ const NOMBRES_MESES = [
 const toLocalISODate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+const normalizeCategoryName = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
 export default function GastosScreen() {
   const { width } = useWindowDimensions();
   // En escritorio ubicamos los FAB fuera de la columna centrada (60px botón + 16px margen)
   const fabRightOffset =
-    width > DesktopMaxWidth
+    width >= 900
+      ? 24
+      : width > DesktopMaxWidth
       ? Math.max(24, (width - DesktopMaxWidth) / 2 - 76)
       : 24;
 
@@ -193,10 +202,32 @@ export default function GastosScreen() {
           );
         },
       );
-      setCategorias(categoriasVisibles);
+      const categoriasPorNombre = new Map<string, Category>();
+      categoriasVisibles.forEach((categoria) => {
+        const key = normalizeCategoryName(categoria.name);
+        const current = categoriasPorNombre.get(key);
+        const categoriaOwnerId = (
+          categoria as Category & { user_id?: string | null }
+        ).user_id;
+        const currentOwnerId = (
+          current as (Category & { user_id?: string | null }) | undefined
+        )?.user_id;
+        if (
+          !current ||
+          (!!categoriaOwnerId &&
+            categoriaOwnerId === user.id &&
+            (!currentOwnerId || currentOwnerId !== user.id))
+        ) {
+          categoriasPorNombre.set(key, categoria);
+        }
+      });
+      const categoriasDeduplicadas = Array.from(
+        categoriasPorNombre.values(),
+      ).sort((a, b) => a.name.localeCompare(b.name));
+      setCategorias(categoriasDeduplicadas);
 
-      if (categoriasVisibles.length > 0) {
-        setSelectedCategoryId(categoriasVisibles[0].id);
+      if (categoriasDeduplicadas.length > 0) {
+        setSelectedCategoryId(categoriasDeduplicadas[0].id);
       } else {
         setSelectedCategoryId("");
       }
@@ -410,7 +441,7 @@ export default function GastosScreen() {
     setDescription(gastoSeleccionado.description);
     setAmount(String(gastoSeleccionado.amount));
     setDate(new Date(`${gastoSeleccionado.date}T00:00:00`));
-    setSelectedCategoryId(gastoSeleccionado.category_id);
+    setSelectedCategoryId(gastoSeleccionado.category_id || "");
     setModalDetalleVisible(false);
     setModalNuevoVisible(true);
   };
@@ -520,140 +551,178 @@ export default function GastosScreen() {
     );
   }
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <FlatList
-        data={gastosFiltrados}
-        keyExtractor={(item) => item.id}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.listPadding}
-        ListHeaderComponent={
-          <View style={styles.headerContainer}>
-            <View style={styles.headerRow}>
-              <View style={styles.profileIdentity}>
-                {accountAvatarUrl ? (
-                  <Image
-                    source={{ uri: accountAvatarUrl }}
-                    style={styles.profileAvatar}
-                  />
-                ) : (
-                  <View style={styles.profileAvatarFallback}>
-                    <Text style={styles.profileAvatarInitial}>
-                      {accountName.charAt(0).toUpperCase() || "U"}
-                    </Text>
-                  </View>
-                )}
-                <View style={styles.profileText}>
-                  <Text style={styles.profileName} numberOfLines={1}>
-                    {accountName}
-                  </Text>
-                  <Text style={styles.profileSubtitle}>Gastos</Text>
-                </View>
-              </View>
-              <Text style={styles.headerMonth}>
-                {getMonthLabel(mesActualKey)}
-              </Text>
-            </View>
-            <View style={styles.chartContainer}>
-              <PieChart
-                data={pieData}
-                donut
-                showGradient
-                sectionAutoFocus
-                radius={90}
-                innerRadius={60}
-                innerCircleColor={"#1E293B"}
-                centerLabelComponent={() => (
-                  <View style={styles.centerLabel}>
-                    <Text style={styles.centerLabelValue}>
-                      ${totalFiltrado.toLocaleString("es-AR")}
-                    </Text>
-                    <Text style={styles.centerLabelText}>Total</Text>
-                  </View>
-                )}
-              />
-              {Object.keys(gastosAgrupados).length > 0 && (
-                <View style={styles.leyendaContainer}>
-                  {Object.keys(gastosAgrupados).map((catName) => (
-                    <View key={catName} style={styles.leyendaItem}>
-                      <View
-                        style={[
-                          styles.colorIndicatorSmall,
-                          { backgroundColor: obtenerColorCategoria(catName) },
-                        ]}
-                      />
-                      <Text style={styles.leyendaText}>{catName}</Text>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </View>
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Buscar"
-              placeholderTextColor="#94A3B8"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-            />
-            <View style={styles.categoryTabsContainer}>
-              <TouchableOpacity
-                style={[
-                  styles.categoryTab,
-                  !categoriaFiltroId && styles.categoryTabActive,
-                ]}
-                onPress={() => setCategoriaFiltroId("")}
-              >
-                <Text
-                  style={[
-                    styles.categoryTabText,
-                    !categoriaFiltroId && styles.categoryTabTextActive,
-                  ]}
-                >
-                  Todas
-                </Text>
-              </TouchableOpacity>
-              {categorias.map((categoria) => {
-                const activa = categoriaFiltroId === categoria.id;
-                return (
-                  <TouchableOpacity
-                    key={categoria.id}
-                    style={[
-                      styles.categoryTab,
-                      activa && styles.categoryTabActive,
-                    ]}
-                    onPress={() =>
-                      setCategoriaFiltroId(activa ? "" : categoria.id)
-                    }
-                  >
-                    {categoria.icon ? (
-                      <Text style={styles.categoryTabIcon}>
-                        {categoria.icon}
-                      </Text>
-                    ) : null}
-                    <Text
-                      style={[
-                        styles.categoryTabText,
-                        activa && styles.categoryTabTextActive,
-                      ]}
-                    >
-                      {categoria.name}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <Text style={styles.sectionTitle}>
-              {searchQuery || categoriaFiltroId
-                ? "Resultados de la búsqueda"
-                : "Transacciones Recientes"}
+  const isDesktopLayout = Platform.OS === "web" && width >= 900;
+
+  const profileHeader = (
+    <View style={styles.headerRow}>
+      <View style={styles.profileIdentity}>
+        {accountAvatarUrl ? (
+          <Image
+            source={{ uri: accountAvatarUrl }}
+            style={styles.profileAvatar}
+          />
+        ) : (
+          <View style={styles.profileAvatarFallback}>
+            <Text style={styles.profileAvatarInitial}>
+              {accountName.charAt(0).toUpperCase() || "U"}
             </Text>
           </View>
-        }
-        renderItem={renderItem}
-        ListEmptyComponent={
-          <Text style={styles.emptyText}>No se encontraron transacciones.</Text>
-        }
+        )}
+        <View style={styles.profileText}>
+          <Text style={styles.profileName} numberOfLines={1}>
+            {accountName}
+          </Text>
+          <Text style={styles.profileSubtitle}>Gastos</Text>
+        </View>
+      </View>
+      <Text style={styles.headerMonth}>
+        {getMonthLabel(mesActualKey)}
+      </Text>
+    </View>
+  );
+
+  const chartPanel = (
+    <View style={styles.chartContainer}>
+      <PieChart
+        data={pieData}
+        donut
+        showGradient
+        sectionAutoFocus
+        radius={isDesktopLayout ? 110 : 90}
+        innerRadius={isDesktopLayout ? 76 : 60}
+        innerCircleColor={"#1E293B"}
+        centerLabelComponent={() => (
+          <View style={styles.centerLabel}>
+            <Text style={styles.centerLabelValue}>
+              ${totalFiltrado.toLocaleString("es-AR")}
+            </Text>
+            <Text style={styles.centerLabelText}>Total</Text>
+          </View>
+        )}
       />
+      {Object.keys(gastosAgrupados).length > 0 && (
+        <View style={styles.leyendaContainer}>
+          {Object.keys(gastosAgrupados).map((catName) => (
+            <View key={catName} style={styles.leyendaItem}>
+              <View
+                style={[
+                  styles.colorIndicatorSmall,
+                  { backgroundColor: obtenerColorCategoria(catName) },
+                ]}
+              />
+              <Text style={styles.leyendaText}>{catName}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+
+  const categoryFilters = (
+    <>
+      <TextInput
+        style={styles.searchInput}
+        placeholder="Buscar"
+        placeholderTextColor="#94A3B8"
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+      />
+      <View style={styles.categoryTabsContainer}>
+        <TouchableOpacity
+          style={[
+            styles.categoryTab,
+            !categoriaFiltroId && styles.categoryTabActive,
+          ]}
+          onPress={() => setCategoriaFiltroId("")}
+        >
+          <Text
+            style={[
+              styles.categoryTabText,
+              !categoriaFiltroId && styles.categoryTabTextActive,
+            ]}
+          >
+            Todas
+          </Text>
+        </TouchableOpacity>
+        {categorias.map((categoria) => {
+          const activa = categoriaFiltroId === categoria.id;
+          return (
+            <TouchableOpacity
+              key={categoria.id}
+              style={[
+                styles.categoryTab,
+                activa && styles.categoryTabActive,
+              ]}
+              onPress={() =>
+                setCategoriaFiltroId(activa ? "" : categoria.id)
+              }
+            >
+              {categoria.icon ? (
+                <Text style={styles.categoryTabIcon}>{categoria.icon}</Text>
+              ) : null}
+              <Text
+                style={[
+                  styles.categoryTabText,
+                  activa && styles.categoryTabTextActive,
+                ]}
+              >
+                {categoria.name}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+      <Text style={styles.sectionTitle}>
+        {searchQuery || categoriaFiltroId
+          ? "Resultados de la búsqueda"
+          : "Transacciones Recientes"}
+      </Text>
+    </>
+  );
+
+  return (
+    <SafeAreaView style={styles.container}>
+      {isDesktopLayout ? (
+        <View style={styles.desktopLayout}>
+          <View style={styles.desktopLeft}>
+            {profileHeader}
+            {categoryFilters}
+            <FlatList
+              data={gastosFiltrados}
+              keyExtractor={(item) => item.id}
+              showsVerticalScrollIndicator
+              contentContainerStyle={styles.desktopListPadding}
+              renderItem={renderItem}
+              ListEmptyComponent={
+                <Text style={styles.emptyText}>
+                  No se encontraron transacciones.
+                </Text>
+              }
+            />
+          </View>
+          <View style={styles.desktopRight}>{chartPanel}</View>
+        </View>
+      ) : (
+        <FlatList
+          data={gastosFiltrados}
+          keyExtractor={(item) => item.id}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.listPadding}
+          ListHeaderComponent={
+            <View style={styles.headerContainer}>
+              {profileHeader}
+              {chartPanel}
+              {categoryFilters}
+            </View>
+          }
+          renderItem={renderItem}
+          ListEmptyComponent={
+            <Text style={styles.emptyText}>
+              No se encontraron transacciones.
+            </Text>
+          }
+        />
+      )}
 
       <View style={[styles.fabContainer, { right: fabRightOffset }]}>
         {(isRecordingUI || isProcessingVoice) && (
@@ -750,6 +819,27 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: DesktopMaxWidth,
     alignSelf: "center",
+  },
+  desktopLayout: {
+    width: "100%",
+    maxWidth: 1180,
+    alignSelf: "center",
+    flex: 1,
+    flexDirection: "row",
+    gap: 24,
+    paddingHorizontal: 24,
+    paddingTop: 20,
+  },
+  desktopLeft: {
+    flex: 1.25,
+    minWidth: 420,
+  },
+  desktopRight: {
+    flex: 0.75,
+    minWidth: 300,
+  },
+  desktopListPadding: {
+    paddingBottom: 100,
   },
   headerContainer: { marginBottom: 10 },
   headerRow: {

@@ -1,13 +1,16 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 import {
   ActivityIndicator,
   FlatList,
   Image,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -28,7 +31,16 @@ interface Category {
   is_active?: boolean | null;
 }
 
+const normalizeCategoryName = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
 export default function ConfiguracionScreen() {
+  const { width } = useWindowDimensions();
+  const isDesktopLayout = Platform.OS === "web" && width >= 900;
   const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState<Category[]>([]);
   const [accountName, setAccountName] = useState("");
@@ -42,11 +54,7 @@ export default function ConfiguracionScreen() {
     useState<Category | null>(null);
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
 
-  useEffect(() => {
-    cargarConfiguracion();
-  }, []);
-
-  const cargarConfiguracion = async () => {
+  const cargarConfiguracion = useCallback(async () => {
     try {
       const {
         data: { user },
@@ -97,16 +105,37 @@ export default function ConfiguracionScreen() {
           !hiddenIds.includes(category.id),
       );
 
-      visibleCategories.sort((a: Category, b: Category) =>
-        a.name.localeCompare(b.name),
+      const deduplicated = new Map<string, Category>();
+      visibleCategories.forEach((category: Category) => {
+        const key = normalizeCategoryName(category.name);
+        const current = deduplicated.get(key);
+        if (
+          !current ||
+          (!!category.user_id &&
+            category.user_id === user.id &&
+            (!current.user_id || current.user_id !== user.id))
+        ) {
+          deduplicated.set(key, category);
+        }
+      });
+
+      setCategories(
+        Array.from(deduplicated.values()).sort((a, b) =>
+          a.name.localeCompare(b.name),
+        ),
       );
-      setCategories(visibleCategories);
     } catch (error: any) {
       showAlert("Error cargando configuración", error.message);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      cargarConfiguracion();
+    }, [cargarConfiguracion]),
+  );
 
   const cerrarSesion = async () => {
     await supabase.auth.signOut();
@@ -273,15 +302,10 @@ export default function ConfiguracionScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <FlatList
-        data={categories}
-        keyExtractor={(category) => category.id}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.list}
-        ListHeaderComponent={
-          <>
+      {isDesktopLayout ? (
+        <View style={styles.desktopLayout}>
+          <View style={styles.desktopProfile}>
             <Text style={styles.title}>Configuración</Text>
-
             <View style={styles.accountCard}>
               {accountAvatarUrl ? (
                 <Image
@@ -303,7 +327,16 @@ export default function ConfiguracionScreen() {
                 <Text style={styles.accountValue}>{accountCreatedAt}</Text>
               </View>
             </View>
+            <TouchableOpacity
+              style={styles.logoutButton}
+              onPress={cerrarSesion}
+            >
+              <Ionicons name="log-out-outline" size={20} color="#EF4444" />
+              <Text style={styles.logoutText}>Cerrar sesión</Text>
+            </TouchableOpacity>
+          </View>
 
+          <View style={styles.desktopCategories}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Categorías</Text>
               <TouchableOpacity
@@ -314,9 +347,12 @@ export default function ConfiguracionScreen() {
                 <Ionicons name="add" size={22} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
-          </>
-        }
-        renderItem={({ item }) => (
+            <FlatList
+              data={categories}
+              keyExtractor={(category) => category.id}
+              showsVerticalScrollIndicator
+              contentContainerStyle={styles.desktopCategoryList}
+              renderItem={({ item }) => (
           <View style={styles.categoryRow}>
             <View style={styles.categoryInfo}>
               <Text style={styles.categoryIcon}>{item.icon || "📝"}</Text>
@@ -344,17 +380,92 @@ export default function ConfiguracionScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        )}
-        ListFooterComponent={
-          <TouchableOpacity
-            style={styles.logoutButton}
-            onPress={cerrarSesion}
-          >
-            <Ionicons name="log-out-outline" size={20} color="#EF4444" />
-            <Text style={styles.logoutText}>Cerrar sesión</Text>
-          </TouchableOpacity>
-        }
-      />
+              )}
+            />
+          </View>
+        </View>
+      ) : (
+        <FlatList
+          data={categories}
+          keyExtractor={(category) => category.id}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.list}
+          ListHeaderComponent={
+            <>
+              <Text style={styles.title}>Configuración</Text>
+              <View style={styles.accountCard}>
+                {accountAvatarUrl ? (
+                  <Image
+                    source={{ uri: accountAvatarUrl }}
+                    style={styles.accountAvatarImage}
+                  />
+                ) : (
+                  <View style={styles.accountAvatar}>
+                    <Text style={styles.accountAvatarInitial}>
+                      {accountName.charAt(0).toUpperCase() || "U"}
+                    </Text>
+                  </View>
+                )}
+                <View style={styles.accountInfo}>
+                  <Text style={styles.accountName}>{accountName}</Text>
+                  <Text style={styles.accountLabel}>Correo</Text>
+                  <Text style={styles.accountValue}>{accountEmail}</Text>
+                  <Text style={styles.accountLabel}>Fecha de registro</Text>
+                  <Text style={styles.accountValue}>{accountCreatedAt}</Text>
+                </View>
+              </View>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Categorías</Text>
+                <TouchableOpacity
+                  style={styles.addButton}
+                  onPress={abrirNuevaCategoria}
+                  accessibilityLabel="Nueva categoría"
+                >
+                  <Ionicons name="add" size={22} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
+            </>
+          }
+          renderItem={({ item }) => (
+            <View style={styles.categoryRow}>
+              <View style={styles.categoryInfo}>
+                <Text style={styles.categoryIcon}>{item.icon || "📝"}</Text>
+                <View>
+                  <Text style={styles.categoryName}>{item.name}</Text>
+                  <Text style={styles.categoryType}>
+                    {item.user_id ? "Personal" : "General"}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.categoryActions}>
+                <TouchableOpacity
+                  style={styles.iconButton}
+                  onPress={() => abrirEditarCategoria(item)}
+                  accessibilityLabel={`Editar categoría ${item.name}`}
+                >
+                  <Ionicons name="pencil" size={17} color="#3B82F6" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.iconButton, styles.deleteButton]}
+                  onPress={() => confirmarEliminarCategoria(item)}
+                  accessibilityLabel={`Eliminar categoría ${item.name}`}
+                >
+                  <Ionicons name="trash" size={17} color="#EF4444" />
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+          ListFooterComponent={
+            <TouchableOpacity
+              style={styles.logoutButton}
+              onPress={cerrarSesion}
+            >
+              <Ionicons name="log-out-outline" size={20} color="#EF4444" />
+              <Text style={styles.logoutText}>Cerrar sesión</Text>
+            </TouchableOpacity>
+          }
+        />
+      )}
 
       <ModalCategoria
         visible={categoryModalVisible}
@@ -387,6 +498,26 @@ export default function ConfiguracionScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#0F172A" },
   center: { justifyContent: "center", alignItems: "center" },
+  desktopLayout: {
+    flex: 1,
+    width: "100%",
+    maxWidth: 1180,
+    alignSelf: "center",
+    flexDirection: "row",
+    gap: 24,
+    padding: 24,
+  },
+  desktopProfile: {
+    flex: 0.75,
+    minWidth: 300,
+  },
+  desktopCategories: {
+    flex: 1.25,
+    minWidth: 420,
+  },
+  desktopCategoryList: {
+    paddingBottom: 40,
+  },
   list: {
     width: "100%",
     maxWidth: DesktopMaxWidth,

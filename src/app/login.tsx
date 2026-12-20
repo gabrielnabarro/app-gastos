@@ -252,6 +252,8 @@ export default function LoginScreen() {
             value={password}
             onChangeText={setPassword}
             editable={!isBusy}
+            returnKeyType="go"
+            onSubmitEditing={handleLogin}
           />
           <TouchableOpacity
             style={styles.passwordToggle}
@@ -342,6 +344,8 @@ export default function LoginScreen() {
               value={resetEmail}
               onChangeText={setResetEmail}
               editable={!sendingReset}
+              returnKeyType="send"
+              onSubmitEditing={handleSendPasswordReset}
             />
 
             <View style={styles.modalButtons}>

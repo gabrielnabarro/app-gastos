@@ -100,6 +100,7 @@ export default function ModalNuevoGasto({
                 placeholderTextColor="#94A3B8"
                 value={description}
                 onChangeText={setDescription}
+                returnKeyType="next"
               />
 
               <TextInput
@@ -109,6 +110,8 @@ export default function ModalNuevoGasto({
                 keyboardType="numeric"
                 value={amount}
                 onChangeText={setAmount}
+                returnKeyType="done"
+                onSubmitEditing={onSave}
               />
 
               <Text style={styles.labelCategoria}>Fecha del Gasto:</Text>
