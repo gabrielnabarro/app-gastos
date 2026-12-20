@@ -176,6 +176,11 @@ export default function ModalNuevoGasto({
 
               <Text style={styles.labelCategoria}>Categoría:</Text>
               <View style={styles.categoriasContainer}>
+                {categorias.length === 0 && (
+                  <Text style={styles.noCategoryText}>
+                    Sin categoría asignada
+                  </Text>
+                )}
                 {categorias.map((cat) => (
                   <TouchableOpacity
                     key={cat.id}
@@ -299,6 +304,10 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: "#3B82F6", borderColor: "#3B82F6" },
   chipText: { color: "#94A3B8", fontSize: 14, fontWeight: "500" },
   chipTextActive: { color: "#FFF", fontWeight: "bold" },
+  noCategoryText: {
+    color: "#94A3B8",
+    fontSize: 14,
+  },
   modalButtons: { flexDirection: "row", gap: 12, marginTop: 8 },
   btn: { flex: 1, padding: 16, borderRadius: 12, alignItems: "center" },
   btnCancel: { backgroundColor: "#334155" },

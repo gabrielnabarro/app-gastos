@@ -1,6 +1,9 @@
 alter table public.categories
   add column if not exists user_id uuid references auth.users(id) on delete cascade;
 
+alter table public.transactions
+  alter column category_id drop not null;
+
 update public.categories
 set type = 'expense'
 where type is null;

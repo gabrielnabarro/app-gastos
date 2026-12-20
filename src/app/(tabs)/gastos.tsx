@@ -1,6 +1,7 @@
 // src/app/(tabs)/gastos.tsx
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 import {
   ActivityIndicator,
   AppState,
@@ -41,7 +42,7 @@ interface Transaction {
   amount: number;
   date: string;
   created_at: string;
-  category_id: string;
+  category_id: string | null;
   payment_method_id: string | null;
   categories: { name: string; icon: string };
 }
@@ -127,33 +128,7 @@ export default function GastosScreen() {
   const webPressDownAt = useRef<number>(0);
   const webStartedOnPressIn = useRef(false);
 
-  useEffect(() => {
-    cargarDatosIniciales();
-  }, []);
-
-  useEffect(() => {
-    const checkMonthChange = () => {
-      const nextMonthKey = getMonthKey(new Date());
-      setMesActualKey((currentMonthKey) => {
-        if (currentMonthKey !== nextMonthKey) {
-          cargarDatosIniciales();
-        }
-        return nextMonthKey;
-      });
-    };
-
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") checkMonthChange();
-    });
-    const intervalId = setInterval(checkMonthChange, 60_000);
-
-    return () => {
-      subscription.remove();
-      clearInterval(intervalId);
-    };
-  }, []);
-
-  const cargarDatosIniciales = async () => {
+  const cargarDatosIniciales = useCallback(async () => {
     try {
       const {
         data: { user },
@@ -222,13 +197,43 @@ export default function GastosScreen() {
 
       if (categoriasVisibles.length > 0) {
         setSelectedCategoryId(categoriasVisibles[0].id);
+      } else {
+        setSelectedCategoryId("");
       }
     } catch (error: any) {
       showAlert("Error cargando datos", error.message);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const checkMonthChange = () => {
+      const nextMonthKey = getMonthKey(new Date());
+      setMesActualKey((currentMonthKey) => {
+        if (currentMonthKey !== nextMonthKey) {
+          cargarDatosIniciales();
+        }
+        return nextMonthKey;
+      });
+    };
+
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") checkMonthChange();
+    });
+    const intervalId = setInterval(checkMonthChange, 60_000);
+
+    return () => {
+      subscription.remove();
+      clearInterval(intervalId);
+    };
+  }, [cargarDatosIniciales]);
+
+  useFocusEffect(
+    useCallback(() => {
+      cargarDatosIniciales();
+    }, [cargarDatosIniciales]),
+  );
 
   // 3. FUNCIÓN PUENTE: Maneja el resultado del Hook y actualiza la UI
   const handleStopRecording = async () => {
@@ -279,10 +284,10 @@ export default function GastosScreen() {
   };
 
   const agregarGasto = async () => {
-    if (!description || !amount || !selectedCategoryId) {
+    if (!description || !amount) {
       showAlert(
         "Datos incompletos",
-        "Por favor completa la descripción, monto y categoría.",
+        "Por favor completa la descripción y el monto.",
       );
       return;
     }
@@ -300,7 +305,7 @@ export default function GastosScreen() {
           description,
           amount: parseFloat(amount),
           date: fechaDB,
-          category_id: selectedCategoryId,
+          category_id: selectedCategoryId || null,
         };
         const { data, error } = await supabase
           .from("transactions")
@@ -336,7 +341,7 @@ export default function GastosScreen() {
         description,
         amount: parseFloat(amount),
         date: fechaDB,
-        category_id: selectedCategoryId,
+        category_id: selectedCategoryId || null,
         payment_method_id: null,
       };
 
@@ -689,16 +694,7 @@ export default function GastosScreen() {
 
         <TouchableOpacity
           style={styles.fab}
-          onPress={() => {
-            if (categorias.length === 0) {
-              showAlert(
-                "Atención",
-                "Debes crear categorías en tu base de datos primero.",
-              );
-              return;
-            }
-            setModalNuevoVisible(true);
-          }}
+          onPress={() => setModalNuevoVisible(true)}
         >
           <Text style={styles.fabIcon}>+</Text>
         </TouchableOpacity>

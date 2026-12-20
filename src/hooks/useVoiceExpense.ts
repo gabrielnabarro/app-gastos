@@ -276,14 +276,6 @@ export function useVoiceExpense(categorias: Category[]) {
     if (isRecordingRef.current || isStartingRef.current || isProcessingVoice)
       return;
 
-    if (categorias.length === 0) {
-      showAlert(
-        "Atención",
-        "Debes crear categorías antes de agregar gastos.",
-      );
-      return;
-    }
-
     isHolding.current = true;
     isStartingRef.current = true;
 
@@ -433,7 +425,8 @@ export function useVoiceExpense(categorias: Category[]) {
 
     try {
       const fechaHoy = toLocalISODate(new Date());
-      const nombresCategorias = categorias.map((c) => c.name).join(", ");
+      const nombresCategorias =
+        categorias.map((c) => c.name).join(", ") || "Ninguna";
 
       // 5. Prompt minimizado para acelerar la latencia de análisis semántico
       const prompt = `Analiza el audio y extrae gasto. Hoy: ${fechaHoy}. Categorías: ${nombresCategorias}.
