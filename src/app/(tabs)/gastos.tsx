@@ -1,7 +1,7 @@
 // src/app/(tabs)/gastos.tsx
 import { Ionicons } from "@expo/vector-icons";
-import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -19,15 +19,12 @@ import {
 import { PieChart } from "react-native-gifted-charts";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../../supabase";
+import CategoryFilter, { CategoryChips } from "../../components/CategoryFilter";
 import ModalConfirmarEliminacion from "../../components/ModalConfirmarEliminacion";
 import ModalDetalleGasto from "../../components/ModalDetalleGasto";
 import ModalNuevoGasto from "../../components/ModalNuevoGasto";
 import { DesktopMaxWidth } from "../../constants/theme";
-import {
-  getMonthBounds,
-  getMonthKey,
-  getMonthLabel,
-} from "../../utils/month";
+import { getMonthBounds, getMonthKey, getMonthLabel } from "../../utils/month";
 
 // 1. IMPORTAMOS NUESTRO CUSTOM HOOK Y SUS INTERFACES
 import {
@@ -109,8 +106,8 @@ export default function GastosScreen() {
     width >= 900
       ? 24
       : width > DesktopMaxWidth
-      ? Math.max(24, (width - DesktopMaxWidth) / 2 - 76)
-      : 24;
+        ? Math.max(24, (width - DesktopMaxWidth) / 2 - 76)
+        : 24;
 
   const [listaGastos, setListaGastos] = useState<Transaction[]>([]);
   const [mesActualKey, setMesActualKey] = useState(() =>
@@ -129,7 +126,7 @@ export default function GastosScreen() {
   const [gastoSeleccionado, setGastoSeleccionado] =
     useState<Transaction | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [categoriaFiltroId, setCategoriaFiltroId] = useState("");
+  const [categoriasFiltroIds, setCategoriasFiltroIds] = useState<string[]>([]);
 
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
@@ -166,9 +163,7 @@ export default function GastosScreen() {
           user.email?.split("@")[0] ||
           "Usuario",
       );
-      setAccountAvatarUrl(
-        metadata.avatar_url || metadata.picture || "",
-      );
+      setAccountAvatarUrl(metadata.avatar_url || metadata.picture || "");
 
       const monthKey = getMonthKey(new Date());
       const monthBounds = getMonthBounds(monthKey);
@@ -239,6 +234,11 @@ export default function GastosScreen() {
         categoriasPorNombre.values(),
       ).sort((a, b) => a.name.localeCompare(b.name));
       setCategorias(categoriasDeduplicadas);
+      setCategoriasFiltroIds((currentIds) =>
+        currentIds.filter((id) =>
+          categoriasDeduplicadas.some((categoria) => categoria.id === id),
+        ),
+      );
 
       if (categoriasDeduplicadas.length > 0) {
         setSelectedCategoryId(categoriasDeduplicadas[0].id);
@@ -294,9 +294,7 @@ export default function GastosScreen() {
         const category = categorias.find(
           (categoria) => categoria.id === result.categoryId,
         );
-        if (
-          isCardCategory(category?.name || "")
-        ) {
+        if (isCardCategory(category?.name || "")) {
           setPaymentDueMonth(getNextMonthKey(result.date));
         }
       }
@@ -341,8 +339,7 @@ export default function GastosScreen() {
   const selectedCategory = categorias.find(
     (categoria) => categoria.id === selectedCategoryId,
   );
-  const showCardFields =
-    isCardCategory(selectedCategory?.name || "");
+  const showCardFields = isCardCategory(selectedCategory?.name || "");
 
   const agregarGasto = async () => {
     if (!description || !amount) {
@@ -376,9 +373,7 @@ export default function GastosScreen() {
           date: fechaDB,
           category_id: selectedCategoryId || null,
           card_brand: showCardFields ? cardBrand || null : null,
-          payment_due_month: showCardFields
-            ? paymentDueMonth || null
-            : null,
+          payment_due_month: showCardFields ? paymentDueMonth || null : null,
         };
         const { data, error } = await supabase
           .from("transactions")
@@ -392,12 +387,9 @@ export default function GastosScreen() {
 
         setListaGastos((prev) =>
           prev
-            .map((gasto) =>
-              gasto.id === editingExpenseId ? data : gasto,
-            )
+            .map((gasto) => (gasto.id === editingExpenseId ? data : gasto))
             .sort(
-              (a, b) =>
-                new Date(b.date).getTime() - new Date(a.date).getTime(),
+              (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
             ),
         );
         setEditingExpenseId(null);
@@ -419,9 +411,7 @@ export default function GastosScreen() {
         category_id: selectedCategoryId || null,
         payment_method_id: null,
         card_brand: showCardFields ? cardBrand || null : null,
-        payment_due_month: showCardFields
-          ? paymentDueMonth || null
-          : null,
+        payment_due_month: showCardFields ? paymentDueMonth || null : null,
       };
 
       const { data, error } = await supabase
@@ -499,7 +489,10 @@ export default function GastosScreen() {
   };
 
   const gastosFiltrados = listaGastos.filter((gasto) => {
-    if (categoriaFiltroId && gasto.category_id !== categoriaFiltroId) {
+    if (
+      categoriasFiltroIds.length > 0 &&
+      !categoriasFiltroIds.includes(gasto.category_id ?? "")
+    ) {
       return false;
     }
     if (!searchQuery) return true;
@@ -523,15 +516,37 @@ export default function GastosScreen() {
     );
   });
 
-  const tarjetaSeleccionada =
-    categorias.find(
+  // Con selección múltiple, el resumen de tarjetas solo suma los gastos de la
+  // categoría "Tarjeta" aunque haya otras categorías elegidas.
+  const idsCategoriasTarjeta = categorias
+    .filter(
       (categoria) =>
-        categoria.id === categoriaFiltroId &&
+        categoriasFiltroIds.includes(categoria.id) &&
         isCardCategory(categoria.name),
-    ) !== undefined;
+    )
+    .map((categoria) => categoria.id);
+  const tarjetaSeleccionada = idsCategoriasTarjeta.length > 0;
+  const gastosTarjeta = gastosFiltrados.filter((gasto) =>
+    idsCategoriasTarjeta.includes(gasto.category_id ?? ""),
+  );
+
+  const hayFiltros =
+    searchQuery.trim() !== "" || categoriasFiltroIds.length > 0;
+
+  const limpiarFiltros = () => {
+    setSearchQuery("");
+    setCategoriasFiltroIds([]);
+  };
+
+  // Cantidad de gastos por categoría (se muestra en el desplegable).
+  const conteoPorCategoria: Record<string, number> = {};
+  listaGastos.forEach((gasto) => {
+    const id = gasto.category_id ?? "";
+    conteoPorCategoria[id] = (conteoPorCategoria[id] || 0) + 1;
+  });
 
   const tarjetasPorMarca = tarjetaSeleccionada
-    ? gastosFiltrados.reduce(
+    ? gastosTarjeta.reduce(
         (totales, gasto) => {
           const brand = gasto.card_brand || "Sin especificar";
           totales[brand] = (totales[brand] || 0) + Number(gasto.amount);
@@ -547,13 +562,11 @@ export default function GastosScreen() {
   );
 
   const mesesPagoTarjetas = tarjetaSeleccionada
-    ? gastosFiltrados.reduce(
+    ? gastosTarjeta.reduce(
         (totales, gasto) => {
           const month =
             gasto.payment_due_month ||
-            getNextMonthKey(
-              new Date(`${gasto.date}T00:00:00`),
-            );
+            getNextMonthKey(new Date(`${gasto.date}T00:00:00`));
           totales[month] = (totales[month] || 0) + Number(gasto.amount);
           return totales;
         },
@@ -665,9 +678,7 @@ export default function GastosScreen() {
           <Text style={styles.profileSubtitle}>Gastos</Text>
         </View>
       </View>
-      <Text style={styles.headerMonth}>
-        {getMonthLabel(mesActualKey)}
-      </Text>
+      <Text style={styles.headerMonth}>{getMonthLabel(mesActualKey)}</Text>
     </View>
   );
 
@@ -717,51 +728,33 @@ export default function GastosScreen() {
         value={searchQuery}
         onChangeText={setSearchQuery}
       />
-      <View style={styles.categoryTabsContainer}>
-        <TouchableOpacity
-          style={[
-            styles.categoryTab,
-            !categoriaFiltroId && styles.categoryTabActive,
-          ]}
-          onPress={() => setCategoriaFiltroId("")}
-        >
-          <Text
-            style={[
-              styles.categoryTabText,
-              !categoriaFiltroId && styles.categoryTabTextActive,
-            ]}
+      <View style={styles.filterRow}>
+        <CategoryFilter
+          categorias={categorias}
+          counts={conteoPorCategoria}
+          selectedIds={categoriasFiltroIds}
+          onChange={setCategoriasFiltroIds}
+          wide={isDesktopLayout}
+          style={styles.filterTrigger}
+        />
+        {hayFiltros ? (
+          <TouchableOpacity
+            style={styles.clearFiltersBtn}
+            onPress={limpiarFiltros}
+            accessibilityRole="button"
           >
-            Todas
-          </Text>
-        </TouchableOpacity>
-        {categorias.map((categoria) => {
-          const activa = categoriaFiltroId === categoria.id;
-          return (
-            <TouchableOpacity
-              key={categoria.id}
-              style={[
-                styles.categoryTab,
-                activa && styles.categoryTabActive,
-              ]}
-              onPress={() =>
-                setCategoriaFiltroId(activa ? "" : categoria.id)
-              }
-            >
-              {categoria.icon ? (
-                <Text style={styles.categoryTabIcon}>{categoria.icon}</Text>
-              ) : null}
-              <Text
-                style={[
-                  styles.categoryTabText,
-                  activa && styles.categoryTabTextActive,
-                ]}
-              >
-                {categoria.name}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+            <Text style={styles.clearFiltersText}>Limpiar filtros</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
+      <CategoryChips
+        categorias={categorias}
+        selectedIds={categoriasFiltroIds}
+        onRemove={(id) =>
+          setCategoriasFiltroIds((prev) => prev.filter((item) => item !== id))
+        }
+        style={styles.chipsWrap}
+      />
       {tarjetaSeleccionada && (
         <View style={styles.cardSummary}>
           <View style={styles.cardSummaryHeader}>
@@ -793,9 +786,7 @@ export default function GastosScreen() {
         </View>
       )}
       <Text style={styles.sectionTitle}>
-        {searchQuery || categoriaFiltroId
-          ? "Resultados de la búsqueda"
-          : "Transacciones Recientes"}
+        {hayFiltros ? "Resultados de la búsqueda" : "Transacciones Recientes"}
       </Text>
     </>
   );
@@ -889,9 +880,7 @@ export default function GastosScreen() {
               (categoria) => categoria.id === selectedCategoryId,
             );
             setPaymentDueMonth(
-              isCardCategory(category?.name || "")
-                ? getNextMonthKey(date)
-                : "",
+              isCardCategory(category?.name || "") ? getNextMonthKey(date) : "",
             );
             setModalNuevoVisible(true);
           }}
@@ -1066,33 +1055,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#334155",
   },
-  categoryTabsContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    paddingBottom: 20,
-  },
-  categoryTab: {
-    height: 38,
+  filterRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#1E293B",
-    borderRadius: 19,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: "#334155",
+    justifyContent: "space-between",
+    marginBottom: 12,
   },
-  categoryTabActive: {
-    backgroundColor: "#3B82F6",
-    borderColor: "#3B82F6",
+  filterTrigger: { backgroundColor: "#1E293B" },
+  clearFiltersBtn: {
+    height: 44,
+    justifyContent: "center",
+    paddingHorizontal: 8,
   },
-  categoryTabIcon: { marginRight: 6, fontSize: 15 },
-  categoryTabText: {
-    color: "#94A3B8",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  categoryTabTextActive: { color: "#FFFFFF" },
+  clearFiltersText: { color: "#7FB0FF", fontSize: 14, fontWeight: "600" },
+  chipsWrap: { marginBottom: 16 },
   cardSummary: {
     backgroundColor: "#1E293B",
     borderRadius: 16,
