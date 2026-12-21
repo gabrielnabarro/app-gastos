@@ -1,11 +1,13 @@
 // src/app/(tabs)/gastos.tsx
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
+import { LinearGradient } from "expo-linear-gradient";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
   FlatList,
+  Image,
   Keyboard,
   Platform,
   StyleSheet,
@@ -18,18 +20,12 @@ import {
 import { PieChart } from "react-native-gifted-charts";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../../supabase";
+import CategoryFilter, { CategoryChips } from "../../components/CategoryFilter";
 import ModalConfirmarEliminacion from "../../components/ModalConfirmarEliminacion";
 import ModalDetalleGasto from "../../components/ModalDetalleGasto";
 import ModalNuevoGasto from "../../components/ModalNuevoGasto";
-import ModalCategoria, {
-  CategoryFormValue,
-} from "../../components/ModalCategoria";
 import { DesktopMaxWidth } from "../../constants/theme";
-import {
-  getMonthBounds,
-  getMonthKey,
-  getMonthLabel,
-} from "../../utils/month";
+import { getMonthBounds, getMonthKey, getMonthLabel } from "../../utils/month";
 
 // 1. IMPORTAMOS NUESTRO CUSTOM HOOK Y SUS INTERFACES
 import {
@@ -44,8 +40,10 @@ interface Transaction {
   amount: number;
   date: string;
   created_at: string;
-  category_id: string;
+  category_id: string | null;
   payment_method_id: string | null;
+  card_brand: string | null;
+  payment_due_month: string | null;
   categories: { name: string; icon: string };
 }
 
@@ -85,13 +83,32 @@ const NOMBRES_MESES = [
 const toLocalISODate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+const getNextMonthKey = (date: Date) => {
+  const nextMonth = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+  return `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, "0")}`;
+};
+
+const isCardCategory = (name: string) => {
+  const normalized = normalizeCategoryName(name);
+  return normalized === "tarjeta" || normalized === "tarjetas";
+};
+
+const normalizeCategoryName = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
 export default function GastosScreen() {
   const { width } = useWindowDimensions();
   // En escritorio ubicamos los FAB fuera de la columna centrada (60px botón + 16px margen)
   const fabRightOffset =
-    width > DesktopMaxWidth
-      ? Math.max(24, (width - DesktopMaxWidth) / 2 - 76)
-      : 24;
+    width >= 900
+      ? 24
+      : width > DesktopMaxWidth
+        ? Math.max(24, (width - DesktopMaxWidth) / 2 - 76)
+        : 24;
 
   const [listaGastos, setListaGastos] = useState<Transaction[]>([]);
   const [mesActualKey, setMesActualKey] = useState(() =>
@@ -99,6 +116,8 @@ export default function GastosScreen() {
   );
   const [categorias, setCategorias] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [accountName, setAccountName] = useState("");
+  const [accountAvatarUrl, setAccountAvatarUrl] = useState("");
 
   const [modalNuevoVisible, setModalNuevoVisible] = useState(false);
   const [modalDetalleVisible, setModalDetalleVisible] = useState(false);
@@ -108,7 +127,7 @@ export default function GastosScreen() {
   const [gastoSeleccionado, setGastoSeleccionado] =
     useState<Transaction | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [categoriaFiltroId, setCategoriaFiltroId] = useState("");
+  const [categoriasFiltroIds, setCategoriasFiltroIds] = useState<string[]>([]);
 
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
@@ -116,13 +135,8 @@ export default function GastosScreen() {
   const [date, setDate] = useState(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
-  const [modalCategoriaVisible, setModalCategoriaVisible] = useState(false);
-  const [categoriaEnEdicion, setCategoriaEnEdicion] =
-    useState<CategoryFormValue | null>(null);
-  const [categoriaAEliminar, setCategoriaAEliminar] =
-    useState<Category | null>(null);
-  const [modalEliminarCategoriaVisible, setModalEliminarCategoriaVisible] =
-    useState(false);
+  const [cardBrand, setCardBrand] = useState("");
+  const [paymentDueMonth, setPaymentDueMonth] = useState("");
 
   // 2. INICIALIZAMOS LA LÓGICA DE AUDIO E IA INYECTANDO LAS CATEGORÍAS
   const {
@@ -135,38 +149,22 @@ export default function GastosScreen() {
   const webPressDownAt = useRef<number>(0);
   const webStartedOnPressIn = useRef(false);
 
-  useEffect(() => {
-    cargarDatosIniciales();
-  }, []);
-
-  useEffect(() => {
-    const checkMonthChange = () => {
-      const nextMonthKey = getMonthKey(new Date());
-      setMesActualKey((currentMonthKey) => {
-        if (currentMonthKey !== nextMonthKey) {
-          cargarDatosIniciales();
-        }
-        return nextMonthKey;
-      });
-    };
-
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") checkMonthChange();
-    });
-    const intervalId = setInterval(checkMonthChange, 60_000);
-
-    return () => {
-      subscription.remove();
-      clearInterval(intervalId);
-    };
-  }, []);
-
-  const cargarDatosIniciales = async () => {
+  const cargarDatosIniciales = useCallback(async () => {
     try {
       const {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return;
+
+      const metadata = user.user_metadata || {};
+      setAccountName(
+        metadata.full_name ||
+          metadata.name ||
+          metadata.display_name ||
+          user.email?.split("@")[0] ||
+          "Usuario",
+      );
+      setAccountAvatarUrl(metadata.avatar_url || metadata.picture || "");
 
       const monthKey = getMonthKey(new Date());
       const monthBounds = getMonthBounds(monthKey);
@@ -214,17 +212,74 @@ export default function GastosScreen() {
           );
         },
       );
-      setCategorias(categoriasVisibles);
+      const categoriasPorNombre = new Map<string, Category>();
+      categoriasVisibles.forEach((categoria) => {
+        const key = normalizeCategoryName(categoria.name);
+        const current = categoriasPorNombre.get(key);
+        const categoriaOwnerId = (
+          categoria as Category & { user_id?: string | null }
+        ).user_id;
+        const currentOwnerId = (
+          current as (Category & { user_id?: string | null }) | undefined
+        )?.user_id;
+        if (
+          !current ||
+          (!!categoriaOwnerId &&
+            categoriaOwnerId === user.id &&
+            (!currentOwnerId || currentOwnerId !== user.id))
+        ) {
+          categoriasPorNombre.set(key, categoria);
+        }
+      });
+      const categoriasDeduplicadas = Array.from(
+        categoriasPorNombre.values(),
+      ).sort((a, b) => a.name.localeCompare(b.name));
+      setCategorias(categoriasDeduplicadas);
+      setCategoriasFiltroIds((currentIds) =>
+        currentIds.filter((id) =>
+          categoriasDeduplicadas.some((categoria) => categoria.id === id),
+        ),
+      );
 
-      if (categoriasVisibles.length > 0) {
-        setSelectedCategoryId(categoriasVisibles[0].id);
+      if (categoriasDeduplicadas.length > 0) {
+        setSelectedCategoryId(categoriasDeduplicadas[0].id);
+      } else {
+        setSelectedCategoryId("");
       }
     } catch (error: any) {
       showAlert("Error cargando datos", error.message);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const checkMonthChange = () => {
+      const nextMonthKey = getMonthKey(new Date());
+      setMesActualKey((currentMonthKey) => {
+        if (currentMonthKey !== nextMonthKey) {
+          cargarDatosIniciales();
+        }
+        return nextMonthKey;
+      });
+    };
+
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") checkMonthChange();
+    });
+    const intervalId = setInterval(checkMonthChange, 60_000);
+
+    return () => {
+      subscription.remove();
+      clearInterval(intervalId);
+    };
+  }, [cargarDatosIniciales]);
+
+  useFocusEffect(
+    useCallback(() => {
+      cargarDatosIniciales();
+    }, [cargarDatosIniciales]),
+  );
 
   // 3. FUNCIÓN PUENTE: Maneja el resultado del Hook y actualiza la UI
   const handleStopRecording = async () => {
@@ -235,7 +290,15 @@ export default function GastosScreen() {
       setDescription(result.description);
       setAmount(result.amount);
       setDate(result.date);
-      if (result.categoryId) setSelectedCategoryId(result.categoryId);
+      if (result.categoryId) {
+        setSelectedCategoryId(result.categoryId);
+        const category = categorias.find(
+          (categoria) => categoria.id === result.categoryId,
+        );
+        if (isCardCategory(category?.name || "")) {
+          setPaymentDueMonth(getNextMonthKey(result.date));
+        }
+      }
 
       setModalNuevoVisible(true);
     }
@@ -274,11 +337,24 @@ export default function GastosScreen() {
     }
   };
 
+  const selectedCategory = categorias.find(
+    (categoria) => categoria.id === selectedCategoryId,
+  );
+  const showCardFields = isCardCategory(selectedCategory?.name || "");
+
   const agregarGasto = async () => {
-    if (!description || !amount || !selectedCategoryId) {
+    if (!description || !amount) {
       showAlert(
         "Datos incompletos",
-        "Por favor completa la descripción, monto y categoría.",
+        "Por favor completa la descripción y el monto.",
+      );
+      return;
+    }
+
+    if (showCardFields && (!cardBrand || !paymentDueMonth)) {
+      showAlert(
+        "Datos de tarjeta incompletos",
+        "Seleccioná el tipo de tarjeta y el mes de pago.",
       );
       return;
     }
@@ -296,7 +372,9 @@ export default function GastosScreen() {
           description,
           amount: parseFloat(amount),
           date: fechaDB,
-          category_id: selectedCategoryId,
+          category_id: selectedCategoryId || null,
+          card_brand: showCardFields ? cardBrand || null : null,
+          payment_due_month: showCardFields ? paymentDueMonth || null : null,
         };
         const { data, error } = await supabase
           .from("transactions")
@@ -310,18 +388,17 @@ export default function GastosScreen() {
 
         setListaGastos((prev) =>
           prev
-            .map((gasto) =>
-              gasto.id === editingExpenseId ? data : gasto,
-            )
+            .map((gasto) => (gasto.id === editingExpenseId ? data : gasto))
             .sort(
-              (a, b) =>
-                new Date(b.date).getTime() - new Date(a.date).getTime(),
+              (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
             ),
         );
         setEditingExpenseId(null);
         setDescription("");
         setAmount("");
         setDate(new Date());
+        setCardBrand("");
+        setPaymentDueMonth("");
         setModalNuevoVisible(false);
         Keyboard.dismiss();
         return;
@@ -332,8 +409,10 @@ export default function GastosScreen() {
         description,
         amount: parseFloat(amount),
         date: fechaDB,
-        category_id: selectedCategoryId,
+        category_id: selectedCategoryId || null,
         payment_method_id: null,
+        card_brand: showCardFields ? cardBrand || null : null,
+        payment_due_month: showCardFields ? paymentDueMonth || null : null,
       };
 
       const { data, error } = await supabase
@@ -352,6 +431,8 @@ export default function GastosScreen() {
       setDescription("");
       setAmount("");
       setDate(new Date());
+      setCardBrand("");
+      setPaymentDueMonth("");
       setModalNuevoVisible(false);
       Keyboard.dismiss();
     } catch (error: any) {
@@ -395,208 +476,24 @@ export default function GastosScreen() {
     setModalDetalleVisible(true);
   };
 
-  const cerrarSesion = async () => {
-    await supabase.auth.signOut();
-    router.replace("/login");
-  };
-
   const editarGasto = () => {
     if (!gastoSeleccionado) return;
     setEditingExpenseId(gastoSeleccionado.id);
     setDescription(gastoSeleccionado.description);
     setAmount(String(gastoSeleccionado.amount));
     setDate(new Date(`${gastoSeleccionado.date}T00:00:00`));
-    setSelectedCategoryId(gastoSeleccionado.category_id);
+    setSelectedCategoryId(gastoSeleccionado.category_id || "");
+    setCardBrand(gastoSeleccionado.card_brand || "");
+    setPaymentDueMonth(gastoSeleccionado.payment_due_month || "");
     setModalDetalleVisible(false);
     setModalNuevoVisible(true);
   };
 
-  const abrirNuevaCategoria = () => {
-    setCategoriaEnEdicion(null);
-    setModalCategoriaVisible(true);
-  };
-
-  const abrirEditarCategoria = (categoria: Category) => {
-    setCategoriaEnEdicion({
-      id: categoria.id,
-      name: categoria.name,
-      icon: categoria.icon || "",
-    });
-    setModalCategoriaVisible(true);
-  };
-
-  const confirmarEliminarCategoria = (categoria: Category) => {
-    setCategoriaAEliminar(categoria);
-    setModalEliminarCategoriaVisible(true);
-  };
-
-  const ejecutarEliminacionCategoria = async () => {
-    if (!categoriaAEliminar) return;
-
-    try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const ownerId = (
-        categoriaAEliminar as Category & { user_id?: string | null }
-      ).user_id;
-
-      if (ownerId === user.id) {
-        const { error } = await supabase
-          .from("categories")
-          .update({ is_active: false })
-          .eq("id", categoriaAEliminar.id)
-          .eq("user_id", user.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase
-          .from("hidden_categories")
-          .insert([
-            { user_id: user.id, category_id: categoriaAEliminar.id },
-          ]);
-        if (error?.code !== "23505" && error) throw error;
-      }
-
-      setCategorias((prev) =>
-        prev.filter((categoria) => categoria.id !== categoriaAEliminar.id),
-      );
-      if (categoriaFiltroId === categoriaAEliminar.id) {
-        setCategoriaFiltroId("");
-      }
-    } catch (error: any) {
-      showAlert("Error al eliminar", error.message);
-    } finally {
-      setModalEliminarCategoriaVisible(false);
-      setCategoriaAEliminar(null);
-    }
-  };
-
-  const guardarCategoria = async (value: CategoryFormValue) => {
-    try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-
-      if (value.id) {
-        const existente = categorias.find((categoria) => categoria.id === value.id);
-        const esGlobal =
-          !(existente as Category & { user_id?: string | null }).user_id;
-
-        if (esGlobal) {
-          const payloadConUsuario = {
-            name: value.name,
-            icon: value.icon || null,
-            type: "expense",
-            user_id: user.id,
-          };
-          let insertResult = await supabase
-            .from("categories")
-            .insert([payloadConUsuario])
-            .select("*")
-            .single();
-
-          if (insertResult.error?.code === "PGRST204") {
-            const payloadSinUsuario = {
-              name: payloadConUsuario.name,
-              icon: payloadConUsuario.icon,
-            };
-            insertResult = await supabase
-              .from("categories")
-              .insert([payloadSinUsuario])
-              .select("*")
-              .single();
-          }
-          if (insertResult.error) throw insertResult.error;
-
-          const nuevaCategoria = insertResult.data as Category & {
-            user_id?: string | null;
-          };
-          await supabase
-            .from("transactions")
-            .update({ category_id: nuevaCategoria.id })
-            .eq("user_id", user.id)
-            .eq("category_id", value.id);
-
-          setCategorias((prev) =>
-            [...prev.filter((categoria) => categoria.id !== value.id), nuevaCategoria]
-              .sort((a, b) => a.name.localeCompare(b.name)),
-          );
-          setListaGastos((prev) =>
-            prev.map((gasto) =>
-              gasto.category_id === value.id
-                ? {
-                    ...gasto,
-                    category_id: nuevaCategoria.id,
-                    categories: {
-                      name: nuevaCategoria.name,
-                      icon: nuevaCategoria.icon || "",
-                    },
-                  }
-                : gasto,
-            ),
-          );
-        } else {
-          const payload = { name: value.name, icon: value.icon || null };
-          const { data, error } = await supabase
-            .from("categories")
-            .update(payload)
-            .eq("id", value.id)
-            .select("*")
-            .single();
-          if (error) throw error;
-          setCategorias((prev) =>
-            prev
-              .map((categoria) =>
-                categoria.id === value.id ? (data as Category) : categoria,
-              )
-              .sort((a, b) => a.name.localeCompare(b.name)),
-          );
-        }
-      } else {
-        const payloadConUsuario = {
-          name: value.name,
-          icon: value.icon || null,
-          type: "expense",
-          user_id: user.id,
-        };
-        let insertResult = await supabase
-          .from("categories")
-          .insert([payloadConUsuario])
-          .select("*")
-          .single();
-
-        if (insertResult.error?.code === "PGRST204") {
-          const payloadSinUsuario = {
-            name: payloadConUsuario.name,
-            icon: payloadConUsuario.icon,
-          };
-          insertResult = await supabase
-            .from("categories")
-            .insert([payloadSinUsuario])
-            .select("*")
-            .single();
-        }
-        if (insertResult.error) throw insertResult.error;
-
-        setCategorias((prev) =>
-          [...prev, insertResult.data as Category].sort((a, b) =>
-            a.name.localeCompare(b.name),
-          ),
-        );
-      }
-
-      setModalCategoriaVisible(false);
-      setCategoriaEnEdicion(null);
-    } catch (error: any) {
-      showAlert("Error con la categoría", error.message);
-    }
-  };
-
   const gastosFiltrados = listaGastos.filter((gasto) => {
-    if (categoriaFiltroId && gasto.category_id !== categoriaFiltroId) {
+    if (
+      categoriasFiltroIds.length > 0 &&
+      !categoriasFiltroIds.includes(gasto.category_id ?? "")
+    ) {
       return false;
     }
     if (!searchQuery) return true;
@@ -619,6 +516,64 @@ export default function GastosScreen() {
       gasto.date.includes(query)
     );
   });
+
+  // Con selección múltiple, el resumen de tarjetas solo suma los gastos de la
+  // categoría "Tarjeta" aunque haya otras categorías elegidas.
+  const idsCategoriasTarjeta = categorias
+    .filter(
+      (categoria) =>
+        categoriasFiltroIds.includes(categoria.id) &&
+        isCardCategory(categoria.name),
+    )
+    .map((categoria) => categoria.id);
+  const tarjetaSeleccionada = idsCategoriasTarjeta.length > 0;
+  const gastosTarjeta = gastosFiltrados.filter((gasto) =>
+    idsCategoriasTarjeta.includes(gasto.category_id ?? ""),
+  );
+
+  const hayFiltros =
+    searchQuery.trim() !== "" || categoriasFiltroIds.length > 0;
+
+  const limpiarFiltros = () => {
+    setSearchQuery("");
+    setCategoriasFiltroIds([]);
+  };
+
+  // Cantidad de gastos por categoría (se muestra en el desplegable).
+  const conteoPorCategoria: Record<string, number> = {};
+  listaGastos.forEach((gasto) => {
+    const id = gasto.category_id ?? "";
+    conteoPorCategoria[id] = (conteoPorCategoria[id] || 0) + 1;
+  });
+
+  const tarjetasPorMarca = tarjetaSeleccionada
+    ? gastosTarjeta.reduce(
+        (totales, gasto) => {
+          const brand = gasto.card_brand || "Sin especificar";
+          totales[brand] = (totales[brand] || 0) + Number(gasto.amount);
+          return totales;
+        },
+        {} as Record<string, number>,
+      )
+    : {};
+
+  const totalTarjetas = Object.values(tarjetasPorMarca).reduce(
+    (total, amount) => total + amount,
+    0,
+  );
+
+  const mesesPagoTarjetas = tarjetaSeleccionada
+    ? gastosTarjeta.reduce(
+        (totales, gasto) => {
+          const month =
+            gasto.payment_due_month ||
+            getNextMonthKey(new Date(`${gasto.date}T00:00:00`));
+          totales[month] = (totales[month] || 0) + Number(gasto.amount);
+          return totales;
+        },
+        {} as Record<string, number>,
+      )
+    : {};
 
   const gastosAgrupados = gastosFiltrados.reduce(
     (acc, curr) => {
@@ -700,159 +655,237 @@ export default function GastosScreen() {
     );
   }
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <FlatList
-        data={gastosFiltrados}
-        keyExtractor={(item) => item.id}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.listPadding}
-        ListHeaderComponent={
-          <View style={styles.headerContainer}>
-            <View style={styles.headerRow}>
-              <Text style={styles.headerTitle}>
-                Resumen de {getMonthLabel(mesActualKey)}
-              </Text>
-              <TouchableOpacity
-                onPress={cerrarSesion}
-                style={styles.logoutBtn}
-              >
-                <Text style={styles.logoutText}>Salir</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.chartContainer}>
-              <PieChart
-                data={pieData}
-                donut
-                showGradient
-                sectionAutoFocus
-                radius={90}
-                innerRadius={60}
-                innerCircleColor={"#1E293B"}
-                centerLabelComponent={() => (
-                  <View style={styles.centerLabel}>
-                    <Text style={styles.centerLabelValue}>
-                      ${totalFiltrado.toLocaleString("es-AR")}
-                    </Text>
-                    <Text style={styles.centerLabelText}>Total</Text>
-                  </View>
-                )}
-              />
-              {Object.keys(gastosAgrupados).length > 0 && (
-                <View style={styles.leyendaContainer}>
-                  {Object.keys(gastosAgrupados).map((catName) => (
-                    <View key={catName} style={styles.leyendaItem}>
-                      <View
-                        style={[
-                          styles.colorIndicatorSmall,
-                          { backgroundColor: obtenerColorCategoria(catName) },
-                        ]}
-                      />
-                      <Text style={styles.leyendaText}>{catName}</Text>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </View>
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Buscar"
-              placeholderTextColor="#94A3B8"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-            />
-            <View style={styles.categoryActions}>
-              <Text style={styles.categoryActionsTitle}>Categorías</Text>
-              <TouchableOpacity
-                style={styles.categoryAddBtn}
-                onPress={abrirNuevaCategoria}
-                accessibilityLabel="Nueva categoría"
-              >
-                <Ionicons name="add" size={22} color="#FFFFFF" />
-              </TouchableOpacity>
-            </View>
-            <View style={styles.categoryTabsContainer}>
-              <TouchableOpacity
-                style={[
-                  styles.categoryTab,
-                  !categoriaFiltroId && styles.categoryTabActive,
-                ]}
-                onPress={() => setCategoriaFiltroId("")}
-              >
-                <Text
-                  style={[
-                    styles.categoryTabText,
-                    !categoriaFiltroId && styles.categoryTabTextActive,
-                  ]}
-                >
-                  Todas
-                </Text>
-              </TouchableOpacity>
-              {categorias.map((categoria) => {
-                const activa = categoriaFiltroId === categoria.id;
-                return (
-                  <View key={categoria.id} style={styles.categoryTabGroup}>
-                    <TouchableOpacity
-                      style={[
-                        styles.categoryTab,
-                        activa && styles.categoryTabActive,
-                      ]}
-                      onPress={() =>
-                        setCategoriaFiltroId(activa ? "" : categoria.id)
-                      }
-                    >
-                      {categoria.icon ? (
-                        <Text style={styles.categoryTabIcon}>
-                          {categoria.icon}
-                        </Text>
-                      ) : null}
-                      <Text
-                        style={[
-                          styles.categoryTabText,
-                          activa && styles.categoryTabTextActive,
-                        ]}
-                      >
-                        {categoria.name}
-                      </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.categoryEditBtn}
-                      onPress={() => abrirEditarCategoria(categoria)}
-                      accessibilityLabel={`Editar categoría ${categoria.name}`}
-                    >
-                      <Ionicons
-                        name="pencil"
-                        size={14}
-                        color={activa ? "#FFFFFF" : "#94A3B8"}
-                      />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.categoryDeleteBtn}
-                      onPress={() => confirmarEliminarCategoria(categoria)}
-                      accessibilityLabel={`Eliminar categoría ${categoria.name}`}
-                    >
-                      <Ionicons
-                        name="trash"
-                        size={14}
-                        color="#EF4444"
-                      />
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
-            </View>
-            <Text style={styles.sectionTitle}>
-              {searchQuery || categoriaFiltroId
-                ? "Resultados de la búsqueda"
-                : "Transacciones Recientes"}
+  const isDesktopLayout = Platform.OS === "web" && width >= 900;
+
+  const profileHeader = (
+    <View style={styles.headerRow}>
+      <View style={styles.profileIdentity}>
+        {accountAvatarUrl ? (
+          <Image
+            source={{ uri: accountAvatarUrl }}
+            style={styles.profileAvatar}
+          />
+        ) : (
+          <View style={styles.profileAvatarFallback}>
+            <Text style={styles.profileAvatarInitial}>
+              {accountName.charAt(0).toUpperCase() || "U"}
             </Text>
           </View>
-        }
-        renderItem={renderItem}
-        ListEmptyComponent={
-          <Text style={styles.emptyText}>No se encontraron transacciones.</Text>
-        }
+        )}
+        <View style={styles.profileText}>
+          <Text style={styles.profileName} numberOfLines={1}>
+            {accountName}
+          </Text>
+          <Text style={styles.profileSubtitle}>Gastos</Text>
+        </View>
+      </View>
+      <Text style={styles.headerMonth}>{getMonthLabel(mesActualKey)}</Text>
+    </View>
+  );
+
+  const chartPanel = (
+    <View style={styles.chartContainer}>
+      <Text style={styles.chartTitle}>Distribución de gastos</Text>
+      <Text style={styles.chartSubtitle}>
+        Por categoría · {getMonthLabel(mesActualKey)}
+      </Text>{" "}
+      <PieChart
+        data={pieData}
+        donut
+        showGradient
+        sectionAutoFocus
+        radius={isDesktopLayout ? 110 : 90}
+        innerRadius={isDesktopLayout ? 76 : 60}
+        innerCircleColor={"#1E293B"}
+        centerLabelComponent={() => (
+          <View style={styles.centerLabel}>
+            <Text style={styles.centerLabelValue}>
+              ${totalFiltrado.toLocaleString("es-AR")}
+            </Text>
+            <Text style={styles.centerLabelText}>Total</Text>
+          </View>
+        )}
       />
+      {Object.keys(gastosAgrupados).length > 0 && (
+        <View style={styles.leyendaContainer}>
+          {Object.keys(gastosAgrupados).map((catName) => (
+            <View key={catName} style={styles.leyendaItem}>
+              <View
+                style={[
+                  styles.colorIndicatorSmall,
+                  { backgroundColor: obtenerColorCategoria(catName) },
+                ]}
+              />
+              <Text style={styles.leyendaText}>{catName}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+
+  const summaryCard = (
+    <LinearGradient
+      colors={["#2563EB", "#4F46E5", "#7C3AED"]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.summaryCard}
+    >
+      <View style={styles.summaryTop}>
+        <View>
+          <Text style={styles.summaryEyebrow}>RESUMEN DEL MES</Text>
+          <Text style={styles.summaryMonth}>{getMonthLabel(mesActualKey)}</Text>
+        </View>
+
+        <View style={styles.summaryIcon}>
+          <Ionicons name="wallet-outline" size={23} color="#FFFFFF" />
+        </View>
+      </View>
+
+      <Text style={styles.summaryLabel}>Total de gastos registrados</Text>
+
+      <Text style={styles.summaryAmount}>
+        $
+        {totalFiltrado.toLocaleString("es-AR", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}
+      </Text>
+
+      <View style={styles.summaryDivider} />
+
+      <View style={styles.summaryBottom}>
+        <View>
+          <Text style={styles.summarySmallLabel}>Movimientos</Text>
+          <Text style={styles.summarySmallValue}>{gastosFiltrados.length}</Text>
+        </View>
+
+        <View style={styles.summaryBottomRight}>
+          <Ionicons name="calendar-outline" size={16} color="#DBEAFE" />
+          <Text style={styles.summaryPeriod}>Período mensual</Text>
+        </View>
+      </View>
+    </LinearGradient>
+  );
+
+  const categoryFilters = (
+    <>
+      <TextInput
+        style={styles.searchInput}
+        placeholder="Buscar"
+        placeholderTextColor="#94A3B8"
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+      />
+      <View style={styles.filterRow}>
+        <CategoryFilter
+          categorias={categorias}
+          counts={conteoPorCategoria}
+          selectedIds={categoriasFiltroIds}
+          onChange={setCategoriasFiltroIds}
+          wide={isDesktopLayout}
+          style={styles.filterTrigger}
+        />
+        {hayFiltros ? (
+          <TouchableOpacity
+            style={styles.clearFiltersBtn}
+            onPress={limpiarFiltros}
+            accessibilityRole="button"
+          >
+            <Text style={styles.clearFiltersText}>Limpiar filtros</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      <CategoryChips
+        categorias={categorias}
+        selectedIds={categoriasFiltroIds}
+        onRemove={(id) =>
+          setCategoriasFiltroIds((prev) => prev.filter((item) => item !== id))
+        }
+        style={styles.chipsWrap}
+      />
+      {tarjetaSeleccionada && (
+        <View style={styles.cardSummary}>
+          <View style={styles.cardSummaryHeader}>
+            <Text style={styles.cardSummaryTitle}>Resumen de Tarjetas</Text>
+            <Text style={styles.cardSummaryTotal}>
+              ${totalTarjetas.toLocaleString("es-AR")}
+            </Text>
+          </View>
+          {Object.entries(tarjetasPorMarca).map(([brand, amount]) => (
+            <View key={brand} style={styles.cardSummaryRow}>
+              <Text style={styles.cardSummaryLabel}>{brand}</Text>
+              <Text style={styles.cardSummaryAmount}>
+                ${amount.toLocaleString("es-AR")}
+              </Text>
+            </View>
+          ))}
+          {Object.keys(mesesPagoTarjetas).length > 0 && (
+            <View style={styles.cardDueList}>
+              {Object.entries(mesesPagoTarjetas)
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([month, amount]) => (
+                  <Text key={month} style={styles.cardDueText}>
+                    Pago {getMonthLabel(month)}: $
+                    {amount.toLocaleString("es-AR")}
+                  </Text>
+                ))}
+            </View>
+          )}
+        </View>
+      )}
+      <Text style={styles.sectionTitle}>
+        {hayFiltros ? "Resultados de la búsqueda" : "Transacciones Recientes"}
+      </Text>
+    </>
+  );
+
+  return (
+    <SafeAreaView style={styles.container}>
+      {isDesktopLayout ? (
+        <View style={styles.desktopLayout}>
+          <View style={styles.desktopLeft}>
+            {profileHeader}
+            {summaryCard}
+            {categoryFilters}
+            <FlatList
+              style={styles.desktopTransactionsList}
+              data={gastosFiltrados}
+              keyExtractor={(item) => item.id}
+              showsVerticalScrollIndicator
+              contentContainerStyle={styles.desktopListPadding}
+              renderItem={renderItem}
+              ListEmptyComponent={
+                <Text style={styles.emptyText}>
+                  No se encontraron transacciones.
+                </Text>
+              }
+            />
+          </View>
+          <View style={styles.desktopRight}>{chartPanel}</View>
+        </View>
+      ) : (
+        <FlatList
+          data={gastosFiltrados}
+          keyExtractor={(item) => item.id}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.listPadding}
+          ListHeaderComponent={
+            <View style={styles.headerContainer}>
+              {profileHeader}
+              {summaryCard}
+              {chartPanel}
+              {categoryFilters}
+            </View>
+          }
+          renderItem={renderItem}
+          ListEmptyComponent={
+            <Text style={styles.emptyText}>
+              No se encontraron transacciones.
+            </Text>
+          }
+        />
+      )}
 
       <View style={[styles.fabContainer, { right: fabRightOffset }]}>
         {(isRecordingUI || isProcessingVoice) && (
@@ -894,13 +927,13 @@ export default function GastosScreen() {
         <TouchableOpacity
           style={styles.fab}
           onPress={() => {
-            if (categorias.length === 0) {
-              showAlert(
-                "Atención",
-                "Debes crear categorías en tu base de datos primero.",
-              );
-              return;
-            }
+            setCardBrand("");
+            const category = categorias.find(
+              (categoria) => categoria.id === selectedCategoryId,
+            );
+            setPaymentDueMonth(
+              isCardCategory(category?.name || "") ? getNextMonthKey(date) : "",
+            );
             setModalNuevoVisible(true);
           }}
         >
@@ -916,6 +949,8 @@ export default function GastosScreen() {
           setDescription("");
           setAmount("");
           setDate(new Date());
+          setCardBrand("");
+          setPaymentDueMonth("");
         }}
         onSave={agregarGasto}
         title={editingExpenseId ? "Editar Gasto" : "Nuevo Gasto"}
@@ -931,6 +966,11 @@ export default function GastosScreen() {
         setSelectedCategoryId={setSelectedCategoryId}
         showDatePicker={showDatePicker}
         setShowDatePicker={setShowDatePicker}
+        showCardFields={showCardFields}
+        cardBrand={cardBrand}
+        setCardBrand={setCardBrand}
+        paymentDueMonth={paymentDueMonth}
+        setPaymentDueMonth={setPaymentDueMonth}
       />
 
       <ModalDetalleGasto
@@ -938,31 +978,6 @@ export default function GastosScreen() {
         onClose={() => setModalDetalleVisible(false)}
         onEdit={editarGasto}
         gasto={gastoSeleccionado}
-      />
-
-      <ModalCategoria
-        visible={modalCategoriaVisible}
-        value={categoriaEnEdicion}
-        onClose={() => {
-          setModalCategoriaVisible(false);
-          setCategoriaEnEdicion(null);
-        }}
-        onSave={guardarCategoria}
-      />
-
-      <ModalConfirmarEliminacion
-        visible={modalEliminarCategoriaVisible}
-        onClose={() => {
-          setModalEliminarCategoriaVisible(false);
-          setCategoriaAEliminar(null);
-        }}
-        onConfirm={ejecutarEliminacionCategoria}
-        title="Eliminar categoría"
-        message={
-          categoriaAEliminar
-            ? `¿Estás seguro de que deseas eliminar "${categoriaAEliminar.name}"?`
-            : "¿Estás seguro de que deseas eliminar esta categoría?"
-        }
       />
 
       <ModalConfirmarEliminacion
@@ -975,8 +990,16 @@ export default function GastosScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0F172A" },
-  centerAll: { justifyContent: "center", alignItems: "center" },
+  container: {
+    flex: 1,
+    backgroundColor: "#0B1120",
+  },
+
+  centerAll: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
   listPadding: {
     padding: 20,
     paddingBottom: 100,
@@ -984,43 +1007,226 @@ const styles = StyleSheet.create({
     maxWidth: DesktopMaxWidth,
     alignSelf: "center",
   },
-  headerContainer: { marginBottom: 10 },
+
+  desktopLayout: {
+    width: "100%",
+    maxWidth: 1180,
+    alignSelf: "center",
+    flex: 1,
+    flexDirection: "row",
+    gap: 24,
+    paddingHorizontal: 24,
+    paddingTop: 20,
+  },
+
+  desktopLeft: {
+    flex: 1.25,
+    minWidth: 420,
+    minHeight: 0,
+    flexDirection: "column",
+  },
+  desktopTransactionsList: {
+    flex: 1,
+    minHeight: 0,
+  },
+  desktopRight: {
+    flex: 0.75,
+    minWidth: 300,
+  },
+
+  desktopListPadding: {
+    paddingBottom: 100,
+  },
+
+  headerContainer: {
+    marginBottom: 10,
+  },
+
+  // HEADER
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 20,
   },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: "bold",
+
+  profileIdentity: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+  },
+
+  profileAvatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+  },
+
+  profileAvatarFallback: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: "#334155",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  profileAvatarInitial: {
     color: "#F8FAFC",
+    fontSize: 18,
+    fontWeight: "bold",
+  },
+
+  profileText: {
+    marginLeft: 12,
     flexShrink: 1,
   },
-  logoutBtn: {
-    backgroundColor: "#EF444420",
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+
+  profileName: {
+    color: "#F8FAFC",
+    fontSize: 15,
+    fontWeight: "700",
+  },
+
+  profileSubtitle: {
+    color: "#94A3B8",
+    fontSize: 12,
+    marginTop: 3,
+  },
+
+  headerMonth: {
+    color: "#94A3B8",
+    fontSize: 13,
+    fontWeight: "600",
+    textTransform: "capitalize",
     marginLeft: 12,
   },
-  logoutText: { color: "#EF4444", fontWeight: "bold", fontSize: 14 },
+
+  // TARJETA DE RESUMEN
+  summaryCard: {
+    borderRadius: 22,
+    padding: 22,
+    marginBottom: 22,
+    overflow: "hidden",
+    shadowColor: "#4F46E5",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.22,
+    shadowRadius: 16,
+    elevation: 6,
+  },
+
+  summaryTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+
+  summaryEyebrow: {
+    color: "#DBEAFE",
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.4,
+  },
+
+  summaryMonth: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "600",
+    marginTop: 5,
+    textTransform: "capitalize",
+  },
+
+  summaryIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.16)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  summaryLabel: {
+    color: "#DBEAFE",
+    fontSize: 13,
+    marginTop: 24,
+  },
+
+  summaryAmount: {
+    color: "#FFFFFF",
+    fontSize: 30,
+    fontWeight: "800",
+    marginTop: 5,
+  },
+
+  summaryDivider: {
+    height: 1,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    marginVertical: 18,
+  },
+
+  summaryBottom: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+
+  summarySmallLabel: {
+    color: "#DBEAFE",
+    fontSize: 12,
+  },
+
+  summarySmallValue: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontWeight: "700",
+    marginTop: 3,
+  },
+
+  summaryBottomRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+
+  summaryPeriod: {
+    color: "#DBEAFE",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+
+  // GRÁFICO
   chartContainer: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#172338",
     borderRadius: 24,
     padding: 24,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 24,
+    borderWidth: 1,
+    borderColor: "rgba(148,163,184,0.10)",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 15,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.16,
+    shadowRadius: 14,
+    elevation: 4,
   },
-  centerLabel: { justifyContent: "center", alignItems: "center" },
-  centerLabelValue: { fontSize: 22, fontWeight: "bold", color: "#F8FAFC" },
-  centerLabelText: { fontSize: 14, color: "#94A3B8" },
+
+  centerLabel: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  centerLabelValue: {
+    fontSize: 22,
+    fontWeight: "bold",
+    color: "#F8FAFC",
+  },
+
+  centerLabelText: {
+    fontSize: 14,
+    color: "#94A3B8",
+  },
+
   leyendaContainer: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -1028,128 +1234,206 @@ const styles = StyleSheet.create({
     marginTop: 24,
     gap: 12,
   },
-  leyendaItem: { flexDirection: "row", alignItems: "center" },
-  colorIndicatorSmall: { width: 8, height: 8, borderRadius: 4, marginRight: 6 },
-  leyendaText: { color: "#94A3B8", fontSize: 13 },
+
+  leyendaItem: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+
+  colorIndicatorSmall: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 6,
+  },
+
+  leyendaText: {
+    color: "#94A3B8",
+    fontSize: 13,
+  },
+
+  // BUSCADOR Y FILTROS
   searchInput: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#172338",
     color: "#F8FAFC",
     padding: 16,
-    borderRadius: 16,
+    borderRadius: 15,
     fontSize: 15,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "rgba(148,163,184,0.15)",
   },
-  categoryActions: {
+
+  filterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+
+  filterTrigger: {
+    backgroundColor: "#1E2D45",
+  },
+
+  clearFiltersBtn: {
+    height: 44,
+    justifyContent: "center",
+    paddingHorizontal: 8,
+  },
+
+  clearFiltersText: {
+    color: "#78A9FF",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+
+  chipsWrap: {
+    marginBottom: 16,
+  },
+
+  // RESUMEN DE TARJETAS
+  cardSummary: {
+    backgroundColor: "#172338",
+    borderRadius: 18,
+    padding: 18,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: "rgba(148,163,184,0.10)",
+  },
+
+  cardSummaryHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 10,
+    marginBottom: 12,
   },
-  categoryActionsTitle: {
-    color: "#94A3B8",
+
+  cardSummaryTitle: {
+    color: "#F8FAFC",
+    fontSize: 16,
+    fontWeight: "700",
+  },
+
+  cardSummaryTotal: {
+    color: "#78A9FF",
+    fontSize: 18,
+    fontWeight: "800",
+  },
+
+  cardSummaryRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 6,
+  },
+
+  cardSummaryLabel: {
+    color: "#CBD5E1",
     fontSize: 14,
-    fontWeight: "600",
   },
-  categoryAddBtn: {
-    width: 36,
-    height: 36,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#3B82F6",
-    borderRadius: 18,
-  },
-  categoryTabsContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    paddingBottom: 20,
-  },
-  categoryTabGroup: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  categoryTab: {
-    height: 38,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#1E293B",
-    borderRadius: 19,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: "#334155",
-  },
-  categoryTabActive: {
-    backgroundColor: "#3B82F6",
-    borderColor: "#3B82F6",
-  },
-  categoryEditBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: "#334155",
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: -8,
-  },
-  categoryDeleteBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: "#EF444420",
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: 4,
-  },
-  categoryTabIcon: { marginRight: 6, fontSize: 15 },
-  categoryTabText: {
-    color: "#94A3B8",
+
+  cardSummaryAmount: {
+    color: "#F8FAFC",
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: "700",
   },
-  categoryTabTextActive: { color: "#FFFFFF" },
+
+  cardDueList: {
+    borderTopWidth: 1,
+    borderTopColor: "#334155",
+    marginTop: 8,
+    paddingTop: 10,
+  },
+
+  cardDueText: {
+    color: "#FBBF24",
+    fontSize: 13,
+    lineHeight: 20,
+  },
+
+  // TÍTULOS Y TRANSACCIONES
   sectionTitle: {
     fontSize: 20,
-    fontWeight: "600",
+    fontWeight: "700",
     color: "#F8FAFC",
     marginBottom: 16,
   },
-  emptyText: { color: "#94A3B8", textAlign: "center", marginTop: 20 },
+
+  emptyText: {
+    color: "#94A3B8",
+    textAlign: "center",
+    marginTop: 20,
+  },
+
   card: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#1E293B",
-    padding: 16,
-    borderRadius: 16,
+    backgroundColor: "#172338",
+    padding: 18,
+    borderRadius: 18,
     marginBottom: 12,
+    borderWidth: 1,
+    borderColor: "rgba(148,163,184,0.10)",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  cardLeft: { flexDirection: "row", alignItems: "center", flex: 1 },
-  cardTextContainer: { flex: 1, paddingRight: 8 },
-  colorIndicator: { width: 12, height: 12, borderRadius: 6, marginRight: 16 },
+
+  cardLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+  },
+
+  cardTextContainer: {
+    flex: 1,
+    paddingRight: 8,
+  },
+
+  colorIndicator: {
+    width: 11,
+    height: 34,
+    borderRadius: 8,
+    marginRight: 14,
+  },
+
   cardTitle: {
-    fontSize: 16,
-    fontWeight: "600",
+    fontSize: 15,
+    fontWeight: "700",
     color: "#F8FAFC",
-    marginBottom: 4,
+    marginBottom: 6,
   },
-  cardSubtitle: { fontSize: 13, color: "#94A3B8", textTransform: "capitalize" },
-  cardRight: { flexDirection: "row", alignItems: "center" },
+
+  cardSubtitle: {
+    fontSize: 12,
+    color: "#94A3B8",
+    textTransform: "capitalize",
+  },
+
+  cardRight: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+
   cardAmount: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#EF4444",
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#FB7185",
     marginRight: 12,
   },
+
   deleteBtn: {
-    backgroundColor: "#EF444420",
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    backgroundColor: "rgba(251,113,133,0.12)",
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
   },
+
+  // BOTONES FLOTANTES
   fabContainer: {
     position: "absolute",
     bottom: 24,
@@ -1157,20 +1441,27 @@ const styles = StyleSheet.create({
     gap: 16,
     alignItems: "center",
   },
+
   fab: {
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: "#3B82F6",
+    backgroundColor: "#4F8CFF",
     justifyContent: "center",
     alignItems: "center",
     elevation: 5,
-    shadowColor: "#000",
+    shadowColor: "#4F8CFF",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
-    shadowRadius: 4,
+    shadowRadius: 8,
   },
-  fabIcon: { fontSize: 32, color: "#FFF", lineHeight: 36 },
+
+  fabIcon: {
+    fontSize: 32,
+    color: "#FFF",
+    lineHeight: 36,
+  },
+
   fabVoice: {
     width: 60,
     height: 60,
@@ -1179,44 +1470,59 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     elevation: 5,
-    shadowColor: "#000",
+    shadowColor: "#8B5CF6",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
-    shadowRadius: 4,
+    shadowRadius: 8,
   },
-  fabRecording: { backgroundColor: "#EF4444", transform: [{ scale: 1.1 }] },
+
+  fabRecording: {
+    backgroundColor: "#EF4444",
+    transform: [{ scale: 1.1 }],
+  },
+
   voiceStatusBadge: {
     position: "absolute",
     right: 72,
     top: 12,
-    backgroundColor: "#1E293B",
+    backgroundColor: "#1E2D45",
     borderWidth: 1,
     borderColor: "#334155",
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
   },
+
   voiceStatusBadgeRecording: {
     borderColor: "#EF4444",
   },
+
   voiceStatusText: {
     color: "#F8FAFC",
     fontSize: 13,
     fontWeight: "600",
   },
+
+  // MODALES
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.7)",
     justifyContent: "center",
     padding: 20,
   },
-  keyboardAvoiding: { width: "100%", alignItems: "center" },
+
+  keyboardAvoiding: {
+    width: "100%",
+    alignItems: "center",
+  },
+
   modalContent: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#172338",
     width: "100%",
     borderRadius: 24,
     padding: 24,
   },
+
   modalTitle: {
     fontSize: 22,
     fontWeight: "bold",
@@ -1224,6 +1530,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     textAlign: "center",
   },
+
   modalText: {
     fontSize: 15,
     color: "#94A3B8",
@@ -1231,16 +1538,18 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 24,
   },
+
   input: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#0B1120",
     color: "#F8FAFC",
     padding: 16,
     borderRadius: 12,
     marginBottom: 16,
     fontSize: 16,
   },
+
   datePickerBtn: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#0B1120",
     padding: 16,
     borderRadius: 12,
     marginBottom: 16,
@@ -1248,51 +1557,106 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#334155",
   },
-  datePickerText: { color: "#F8FAFC", fontSize: 16, fontWeight: "500" },
+
+  datePickerText: {
+    color: "#F8FAFC",
+    fontSize: 16,
+    fontWeight: "500",
+  },
+
   labelCategoria: {
     color: "#94A3B8",
     fontSize: 14,
     marginBottom: 8,
     marginTop: 4,
   },
+
   categoriasContainer: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
     marginBottom: 20,
   },
+
   chip: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#0B1120",
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: "#334155",
   },
-  chipActive: { backgroundColor: "#3B82F6", borderColor: "#3B82F6" },
-  chipText: { color: "#94A3B8", fontSize: 14, fontWeight: "500" },
-  chipTextActive: { color: "#FFF", fontWeight: "bold" },
-  modalButtons: { flexDirection: "row", gap: 12, marginTop: 8 },
-  btn: { flex: 1, padding: 16, borderRadius: 12, alignItems: "center" },
-  btnCancel: { backgroundColor: "#334155" },
-  btnSave: { backgroundColor: "#3B82F6" },
-  btnTextCancel: { color: "#F8FAFC", fontWeight: "600" },
-  btnTextSave: { color: "#FFF", fontWeight: "bold" },
+
+  chipActive: {
+    backgroundColor: "#4F8CFF",
+    borderColor: "#4F8CFF",
+  },
+
+  chipText: {
+    color: "#94A3B8",
+    fontSize: 14,
+    fontWeight: "500",
+  },
+
+  chipTextActive: {
+    color: "#FFF",
+    fontWeight: "bold",
+  },
+
+  modalButtons: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 8,
+  },
+
+  btn: {
+    flex: 1,
+    padding: 16,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+
+  btnCancel: {
+    backgroundColor: "#334155",
+  },
+
+  btnSave: {
+    backgroundColor: "#4F8CFF",
+  },
+
+  btnTextCancel: {
+    color: "#F8FAFC",
+    fontWeight: "600",
+  },
+
+  btnTextSave: {
+    color: "#FFF",
+    fontWeight: "bold",
+  },
+
+  // DETALLE DEL GASTO
   detailBox: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#0B1120",
     borderRadius: 16,
     padding: 16,
     marginBottom: 24,
   },
+
   detailRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#1E293B",
+    borderBottomColor: "#1E2D45",
   },
-  detailLabel: { fontSize: 14, color: "#94A3B8", fontWeight: "500" },
+
+  detailLabel: {
+    fontSize: 14,
+    color: "#94A3B8",
+    fontWeight: "500",
+  },
+
   detailValue: {
     fontSize: 15,
     color: "#F8FAFC",
@@ -1300,11 +1664,31 @@ const styles = StyleSheet.create({
     maxWidth: "65%",
     textAlign: "right",
   },
+
   btnCerrar: {
-    backgroundColor: "#3B82F6",
+    backgroundColor: "#4F8CFF",
     padding: 16,
     borderRadius: 12,
     alignItems: "center",
   },
-  btnCerrarText: { color: "#FFF", fontWeight: "bold", fontSize: 16 },
+
+  btnCerrarText: {
+    color: "#FFF",
+    fontWeight: "bold",
+    fontSize: 16,
+  },
+  chartTitle: {
+    color: "#F8FAFC",
+    fontSize: 17,
+    fontWeight: "700",
+    alignSelf: "flex-start",
+    marginBottom: 5,
+  },
+
+  chartSubtitle: {
+    color: "#94A3B8",
+    fontSize: 12,
+    alignSelf: "flex-start",
+    marginBottom: 18,
+  },
 });

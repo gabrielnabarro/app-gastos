@@ -2,14 +2,10 @@ import * as ExpoAudio from "expo-audio";
 import * as FileSystem from "expo-file-system";
 import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
+import { supabase } from "../../supabase";
 import { showAlert } from "../utils/alert";
 
 export { showAlert };
-
-// 1. Sanitización de la API Key para evitar caracteres invisibles
-const GEMINI_API_KEY = (process.env.EXPO_PUBLIC_GEMINI_API_KEY || "")
-  .trim()
-  .replace(/['"]/g, "");
 
 // 2. Prioridad de modelo invertida para máxima velocidad
 const GEMINI_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash"];
@@ -78,24 +74,23 @@ async function callGemini(body: object) {
   for (const model of GEMINI_MODELS) {
     for (let intento = 0; intento < 3; intento++) {
       try {
-        const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        const { data, error } = await supabase.functions.invoke(
+          "process-voice-expense",
           {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": GEMINI_API_KEY,
+            body: {
+              model,
+              ...(body as Record<string, unknown>),
             },
-            body: JSON.stringify(body),
           },
         );
-        const data = await response.json();
-        if (response.ok && !data.error) return data;
-
-        lastError = `Gemini (${response.status}): ${data?.error?.message ?? "error desconocido"}`;
-        if (!RETRYABLE_STATUS.includes(response.status)) {
-          if (response.status === 404) break;
-          throw new Error(lastError);
+        if (error) {
+          lastError = error.message || "error desconocido";
+          if (!RETRYABLE_STATUS.includes(error.status)) {
+            throw new Error(lastError);
+          }
+        } else {
+          if (data?.error) throw new Error(data.error);
+          return data;
         }
       } catch (e: any) {
         if (e?.message?.startsWith("Gemini (")) throw e;
@@ -276,14 +271,6 @@ export function useVoiceExpense(categorias: Category[]) {
     if (isRecordingRef.current || isStartingRef.current || isProcessingVoice)
       return;
 
-    if (categorias.length === 0) {
-      showAlert(
-        "Atención",
-        "Debes crear categorías antes de agregar gastos.",
-      );
-      return;
-    }
-
     isHolding.current = true;
     isStartingRef.current = true;
 
@@ -372,11 +359,6 @@ export function useVoiceExpense(categorias: Category[]) {
 
       setIsProcessingVoice(true);
       try {
-        if (!GEMINI_API_KEY) {
-          throw new Error(
-            "Falta configurar la API Key de Gemini en tu archivo .env",
-          );
-        }
         const webAudio = await webAudioPromise;
         base64Audio = webAudio.base64;
         mimeType = webAudio.mimeType;
@@ -406,12 +388,6 @@ export function useVoiceExpense(categorias: Category[]) {
 
       setIsProcessingVoice(true);
       try {
-        if (!GEMINI_API_KEY) {
-          throw new Error(
-            "Falta configurar la API Key de Gemini en tu archivo .env",
-          );
-        }
-
         const uri = audioRecorder.uri;
         if (!uri) throw new Error("El sistema no guardó el archivo de audio.");
 
@@ -433,7 +409,8 @@ export function useVoiceExpense(categorias: Category[]) {
 
     try {
       const fechaHoy = toLocalISODate(new Date());
-      const nombresCategorias = categorias.map((c) => c.name).join(", ");
+      const nombresCategorias =
+        categorias.map((c) => c.name).join(", ") || "Ninguna";
 
       // 5. Prompt minimizado para acelerar la latencia de análisis semántico
       const prompt = `Analiza el audio y extrae gasto. Hoy: ${fechaHoy}. Categorías: ${nombresCategorias}.

@@ -16,8 +16,10 @@ export interface Transaction {
   amount: number;
   date: string;
   created_at: string;
-  category_id: string;
+  category_id: string | null;
   payment_method_id: string | null;
+  card_brand: string | null;
+  payment_due_month: string | null;
   categories: { name: string; icon: string };
 }
 
@@ -94,6 +96,31 @@ export default function ModalDetalleGasto({
                   {gasto.categories?.name || "Desconocido"}
                 </Text>
               </View>
+              {(gasto.card_brand || gasto.payment_due_month) && (
+                <>
+                  {gasto.card_brand && (
+                    <View style={styles.detailRow}>
+                      <Text style={styles.detailLabel}>Tipo de tarjeta:</Text>
+                      <Text style={styles.detailValue}>
+                        {gasto.card_brand}
+                      </Text>
+                    </View>
+                  )}
+                  {gasto.payment_due_month && (
+                    <View style={styles.detailRow}>
+                      <Text style={styles.detailLabel}>Mes de pago:</Text>
+                      <Text style={styles.detailValue}>
+                        {new Date(
+                          `${gasto.payment_due_month}-01T00:00:00`,
+                        ).toLocaleDateString("es-AR", {
+                          month: "long",
+                          year: "numeric",
+                        })}
+                      </Text>
+                    </View>
+                  )}
+                </>
+              )}
             </View>
 
             <View style={styles.modalButtons}>

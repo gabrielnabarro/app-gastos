@@ -39,6 +39,11 @@ interface ModalNuevoGastoProps {
   setSelectedCategoryId: (id: string) => void;
   showDatePicker: boolean;
   setShowDatePicker: (show: boolean) => void;
+  showCardFields?: boolean;
+  cardBrand: string;
+  setCardBrand: (brand: string) => void;
+  paymentDueMonth: string;
+  setPaymentDueMonth: (month: string) => void;
 }
 
 export default function ModalNuevoGasto({
@@ -58,6 +63,11 @@ export default function ModalNuevoGasto({
   setSelectedCategoryId,
   showDatePicker,
   setShowDatePicker,
+  showCardFields = false,
+  cardBrand,
+  setCardBrand,
+  paymentDueMonth,
+  setPaymentDueMonth,
 }: ModalNuevoGastoProps) {
   const { height } = useWindowDimensions();
 
@@ -100,6 +110,7 @@ export default function ModalNuevoGasto({
                 placeholderTextColor="#94A3B8"
                 value={description}
                 onChangeText={setDescription}
+                returnKeyType="next"
               />
 
               <TextInput
@@ -109,6 +120,8 @@ export default function ModalNuevoGasto({
                 keyboardType="numeric"
                 value={amount}
                 onChangeText={setAmount}
+                returnKeyType="done"
+                onSubmitEditing={onSave}
               />
 
               <Text style={styles.labelCategoria}>Fecha del Gasto:</Text>
@@ -176,6 +189,11 @@ export default function ModalNuevoGasto({
 
               <Text style={styles.labelCategoria}>Categoría:</Text>
               <View style={styles.categoriasContainer}>
+                {categorias.length === 0 && (
+                  <Text style={styles.noCategoryText}>
+                    Sin categoría asignada
+                  </Text>
+                )}
                 {categorias.map((cat) => (
                   <TouchableOpacity
                     key={cat.id}
@@ -185,6 +203,27 @@ export default function ModalNuevoGasto({
                     ]}
                     onPress={() => {
                       setSelectedCategoryId(cat.id);
+                      if (
+                        cat.name.normalize("NFD")
+                          .replace(/[\u0300-\u036f]/g, "")
+                          .trim()
+                          .toLowerCase()
+                          .match(/^tarjetas?$/)
+                      ) {
+                        const nextMonth = new Date(
+                          date.getFullYear(),
+                          date.getMonth() + 1,
+                          1,
+                        );
+                        setPaymentDueMonth(
+                          `${nextMonth.getFullYear()}-${String(
+                            nextMonth.getMonth() + 1,
+                          ).padStart(2, "0")}`,
+                        );
+                      } else {
+                        setCardBrand("");
+                        setPaymentDueMonth("");
+                      }
                       if (Platform.OS !== "web") Keyboard.dismiss();
                     }}
                   >
@@ -200,6 +239,72 @@ export default function ModalNuevoGasto({
                   </TouchableOpacity>
                 ))}
               </View>
+
+              {showCardFields && (
+                <>
+                  <Text style={styles.labelCategoria}>Tipo de tarjeta:</Text>
+                  <View style={styles.categoriasContainer}>
+                    {["VISA", "Mastercard", "American Express", "Otra"].map(
+                      (brand) => (
+                        <TouchableOpacity
+                          key={brand}
+                          style={[
+                            styles.chip,
+                            cardBrand === brand && styles.chipActive,
+                          ]}
+                          onPress={() => setCardBrand(brand)}
+                        >
+                          <Text
+                            style={[
+                              styles.chipText,
+                              cardBrand === brand && styles.chipTextActive,
+                            ]}
+                          >
+                            {brand}
+                          </Text>
+                        </TouchableOpacity>
+                      ),
+                    )}
+                  </View>
+
+                  <Text style={styles.labelCategoria}>
+                    Mes de pago:
+                  </Text>
+                  {Platform.OS === "web" ? (
+                    <View style={styles.webDateInputWrapper}>
+                      <input
+                        type="month"
+                        value={paymentDueMonth}
+                        onChange={(event) => {
+                          if (event.target.value) {
+                            setPaymentDueMonth(event.target.value);
+                          }
+                        }}
+                        style={{
+                          width: "100%",
+                          backgroundColor: "transparent",
+                          color: "#F8FAFC",
+                          border: "none",
+                          outline: "none",
+                          fontSize: 16,
+                          fontFamily: "inherit",
+                          textAlign: "center",
+                          colorScheme: "dark",
+                        }}
+                      />
+                    </View>
+                  ) : (
+                    <TextInput
+                      style={styles.input}
+                      placeholder="YYYY-MM"
+                      placeholderTextColor="#94A3B8"
+                      keyboardType="numbers-and-punctuation"
+                      value={paymentDueMonth}
+                      onChangeText={setPaymentDueMonth}
+                    />
+                  )}
+                </>
+              )}
 
               <View style={styles.modalButtons}>
                 <TouchableOpacity
@@ -299,6 +404,10 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: "#3B82F6", borderColor: "#3B82F6" },
   chipText: { color: "#94A3B8", fontSize: 14, fontWeight: "500" },
   chipTextActive: { color: "#FFF", fontWeight: "bold" },
+  noCategoryText: {
+    color: "#94A3B8",
+    fontSize: 14,
+  },
   modalButtons: { flexDirection: "row", gap: 12, marginTop: 8 },
   btn: { flex: 1, padding: 16, borderRadius: 12, alignItems: "center" },
   btnCancel: { backgroundColor: "#334155" },

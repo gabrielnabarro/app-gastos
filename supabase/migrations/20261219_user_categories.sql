@@ -1,6 +1,18 @@
 alter table public.categories
   add column if not exists user_id uuid references auth.users(id) on delete cascade;
 
+alter table public.transactions
+  alter column category_id drop not null;
+
+alter table public.transactions
+  add column if not exists card_brand text;
+
+alter table public.transactions
+  add column if not exists payment_due_month text;
+
+create index if not exists transactions_payment_due_month_idx
+  on public.transactions(payment_due_month);
+
 update public.categories
 set type = 'expense'
 where type is null;
@@ -74,6 +86,37 @@ create policy "Users can hide categories"
 drop policy if exists "Users can restore hidden categories" on public.hidden_categories;
 create policy "Users can restore hidden categories"
   on public.hidden_categories
+  for delete
+  to authenticated
+  using (user_id = auth.uid());
+
+alter table public.transactions enable row level security;
+
+drop policy if exists "Users can view own transactions" on public.transactions;
+create policy "Users can view own transactions"
+  on public.transactions
+  for select
+  to authenticated
+  using (user_id = auth.uid());
+
+drop policy if exists "Users can insert own transactions" on public.transactions;
+create policy "Users can insert own transactions"
+  on public.transactions
+  for insert
+  to authenticated
+  with check (user_id = auth.uid());
+
+drop policy if exists "Users can update own transactions" on public.transactions;
+create policy "Users can update own transactions"
+  on public.transactions
+  for update
+  to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+drop policy if exists "Users can delete own transactions" on public.transactions;
+create policy "Users can delete own transactions"
+  on public.transactions
   for delete
   to authenticated
   using (user_id = auth.uid());
