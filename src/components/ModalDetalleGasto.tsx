@@ -1,12 +1,16 @@
 // src/components/ModalDetalleGasto.tsx
 import {
-    Modal,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    TouchableWithoutFeedback,
-    View,
+  Modal,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  TouchableWithoutFeedback,
+  View,
 } from "react-native";
+import {
+  getPaymentMethodId,
+  getPaymentMethodName,
+} from "../constants/paymentMethods";
 import { ModalMaxWidth } from "../constants/theme";
 
 // Definimos la estructura del gasto esperado
@@ -18,6 +22,7 @@ export interface Transaction {
   created_at: string;
   category_id: string | null;
   payment_method_id: string | null;
+  payment_method?: string | null;
   card_brand: string | null;
   payment_due_month: string | null;
   categories: { name: string; icon: string };
@@ -96,14 +101,20 @@ export default function ModalDetalleGasto({
                   {gasto.categories?.name || "Desconocido"}
                 </Text>
               </View>
+              {getPaymentMethodId(gasto) ? (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Medio de pago:</Text>
+                  <Text style={styles.detailValue}>
+                    {getPaymentMethodName(getPaymentMethodId(gasto))}
+                  </Text>
+                </View>
+              ) : null}
               {(gasto.card_brand || gasto.payment_due_month) && (
                 <>
                   {gasto.card_brand && (
                     <View style={styles.detailRow}>
                       <Text style={styles.detailLabel}>Tipo de tarjeta:</Text>
-                      <Text style={styles.detailValue}>
-                        {gasto.card_brand}
-                      </Text>
+                      <Text style={styles.detailValue}>{gasto.card_brand}</Text>
                     </View>
                   )}
                   {gasto.payment_due_month && (

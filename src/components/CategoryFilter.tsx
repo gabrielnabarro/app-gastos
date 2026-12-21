@@ -31,6 +31,11 @@ interface CategoryFilterProps {
   wide: boolean;
   /** Estilos extra para el botón (por ejemplo, otro color de fondo). */
   style?: StyleProp<ViewStyle>;
+  /** Texto del botón y título del panel (por defecto "Categorías"). */
+  label?: string;
+  searchPlaceholder?: string;
+  /** Muestra el buscador dentro del panel. Por defecto, según el tamaño de la lista. */
+  searchable?: boolean;
 }
 
 const POPOVER_WIDTH = 300;
@@ -42,6 +47,9 @@ export default function CategoryFilter({
   onChange,
   wide,
   style,
+  label = "Categorías",
+  searchPlaceholder = "Buscar categoría",
+  searchable,
 }: CategoryFilterProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -85,7 +93,7 @@ export default function CategoryFilter({
   const visibles = categorias.filter((c) =>
     c.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
-  const mostrarBuscador = !wide || categorias.length > 6;
+  const mostrarBuscador = searchable ?? (!wide || categorias.length > 6);
   const activas = selectedIds.length;
 
   const lista = (
@@ -117,7 +125,7 @@ export default function CategoryFilter({
         );
       })}
       {visibles.length === 0 ? (
-        <Text style={styles.emptyText}>No hay categorías con ese nombre.</Text>
+        <Text style={styles.emptyText}>No hay resultados.</Text>
       ) : null}
     </ScrollView>
   );
@@ -125,7 +133,7 @@ export default function CategoryFilter({
   const buscador = mostrarBuscador ? (
     <TextInput
       style={styles.search}
-      placeholder="Buscar categoría"
+      placeholder={searchPlaceholder}
       placeholderTextColor="#94A3B8"
       value={query}
       onChangeText={setQuery}
@@ -139,11 +147,12 @@ export default function CategoryFilter({
         style={[styles.trigger, activas > 0 && styles.triggerOn, style]}
         onPress={abrir}
         accessibilityRole="button"
-        accessibilityLabel="Filtrar por categorías"
+        accessibilityLabel={`Filtrar por ${label.toLowerCase()}`}
         accessibilityState={{ expanded: open }}
       >
         <Text style={styles.triggerText}>
-          Categorías{activas > 0 ? ` (${activas})` : ""}
+          {label}
+          {activas > 0 ? ` (${activas})` : ""}
         </Text>
         <Text style={styles.triggerChevron}>{open ? "▴" : "▾"}</Text>
       </Pressable>
@@ -192,7 +201,7 @@ export default function CategoryFilter({
               >
                 <View style={styles.handle} />
                 <View style={styles.sheetHeader}>
-                  <Text style={styles.sheetTitle}>Categorías</Text>
+                  <Text style={styles.sheetTitle}>{label}</Text>
                   <Pressable
                     onPress={() => actualizar([])}
                     accessibilityRole="button"

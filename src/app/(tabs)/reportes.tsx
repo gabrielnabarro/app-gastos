@@ -19,6 +19,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../../supabase";
 import CategoryFilter, { CategoryChips } from "../../components/CategoryFilter";
 import MonthlyBarChart from "../../components/MonthlyBarChart";
+import {
+  CREDIT_METHOD_ID,
+  getPaymentMethodId,
+  getPaymentMethodName,
+  PAYMENT_METHODS,
+} from "../../constants/paymentMethods";
 import { DesktopMaxWidth, ModalMaxWidth } from "../../constants/theme";
 import { getMonthKey, getMonthLabel } from "../../utils/month";
 
@@ -29,6 +35,7 @@ interface Transaction {
   date: string;
   created_at: string; // <-- Agregamos este campo para extraer el horario
   category_id: string;
+  payment_method?: string | null;
   card_brand: string | null;
   payment_due_month: string | null;
   categories: { name: string; icon: string };
@@ -63,11 +70,6 @@ const normalizeCategoryName = (name: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .trim()
     .toLowerCase();
-
-const isCardCategory = (name: string) => {
-  const normalized = normalizeCategoryName(name);
-  return normalized === "tarjeta" || normalized === "tarjetas";
-};
 
 const deduplicateCategories = (
   categories: Category[],
@@ -108,6 +110,7 @@ export default function ReportesScreen() {
   const [mesSeleccionado, setMesSeleccionado] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState("");
   const [categoriasFiltroIds, setCategoriasFiltroIds] = useState<string[]>([]);
+  const [mediosFiltroIds, setMediosFiltroIds] = useState<string[]>([]);
   const [categorias, setCategorias] = useState<Category[]>([]);
   const [showMonthPicker, setShowMonthPicker] = useState(false);
 
@@ -196,12 +199,13 @@ export default function ReportesScreen() {
       mesesOrdenados.map((key) => [key, 0]),
     ) as Record<string, number>;
 
-    const gastosParaGrafico =
-      categoriasFiltroIds.length > 0
-        ? listaGastos.filter((gasto) =>
-            categoriasFiltroIds.includes(gasto.category_id),
-          )
-        : listaGastos;
+    const gastosParaGrafico = listaGastos.filter(
+      (gasto) =>
+        (categoriasFiltroIds.length === 0 ||
+          categoriasFiltroIds.includes(gasto.category_id)) &&
+        (mediosFiltroIds.length === 0 ||
+          mediosFiltroIds.includes(getPaymentMethodId(gasto))),
+    );
 
     gastosParaGrafico.forEach((gasto) => {
       const mesKey = gasto.date.slice(0, 7);
@@ -233,6 +237,12 @@ export default function ReportesScreen() {
     ) {
       return false;
     }
+    if (
+      mediosFiltroIds.length > 0 &&
+      !mediosFiltroIds.includes(getPaymentMethodId(gasto))
+    ) {
+      return false;
+    }
     if (!searchQuery) return true;
     const query = searchQuery.toLowerCase();
     return (
@@ -242,18 +252,11 @@ export default function ReportesScreen() {
     );
   });
 
-  // Con selección múltiple, el resumen de tarjetas solo suma los gastos de la
-  // categoría "Tarjeta" aunque haya otras categorías elegidas.
-  const idsCategoriasTarjeta = categorias
-    .filter(
-      (categoria) =>
-        categoriasFiltroIds.includes(categoria.id) &&
-        isCardCategory(categoria.name),
-    )
-    .map((categoria) => categoria.id);
-  const categoriaTarjetasSeleccionada = idsCategoriasTarjeta.length > 0;
-  const gastosTarjeta = gastosFiltrados.filter((gasto) =>
-    idsCategoriasTarjeta.includes(gasto.category_id),
+  // El resumen solo suma los gastos pagados con tarjeta de crédito.
+  const categoriaTarjetasSeleccionada =
+    mediosFiltroIds.includes(CREDIT_METHOD_ID);
+  const gastosTarjeta = gastosFiltrados.filter(
+    (gasto) => getPaymentMethodId(gasto) === CREDIT_METHOD_ID,
   );
 
   const tarjetasPorMarca = categoriaTarjetasSeleccionada
@@ -296,11 +299,14 @@ export default function ReportesScreen() {
     : {};
 
   const hayFiltros =
-    searchQuery.trim() !== "" || categoriasFiltroIds.length > 0;
+    searchQuery.trim() !== "" ||
+    categoriasFiltroIds.length > 0 ||
+    mediosFiltroIds.length > 0;
 
   const limpiarFiltros = () => {
     setSearchQuery("");
     setCategoriasFiltroIds([]);
+    setMediosFiltroIds([]);
   };
 
   // Cantidad de gastos del mes por categoría (se muestra en el desplegable).
@@ -308,6 +314,13 @@ export default function ReportesScreen() {
   gastosDelMesSeleccionado.forEach((gasto) => {
     conteoPorCategoria[gasto.category_id] =
       (conteoPorCategoria[gasto.category_id] || 0) + 1;
+  });
+
+  // Cantidad de gastos del mes por medio de pago.
+  const conteoPorMedio: Record<string, number> = {};
+  gastosDelMesSeleccionado.forEach((gasto) => {
+    const id = getPaymentMethodId(gasto);
+    conteoPorMedio[id] = (conteoPorMedio[id] || 0) + 1;
   });
 
   const totalMes = gastosFiltrados.reduce(
@@ -359,6 +372,7 @@ export default function ReportesScreen() {
 
   const renderGastoDetalle = ({ item }: { item: Transaction }) => {
     const catName = item.categories?.name || "Desconocido";
+    const medioNombre = getPaymentMethodName(getPaymentMethodId(item));
     const fechaSplit = item.date.split("-");
     const fechaLocal = new Date(
       Number(fechaSplit[0]),
@@ -380,7 +394,8 @@ export default function ReportesScreen() {
           <View>
             <Text style={styles.detailCardTitle}>{item.description}</Text>
             <Text style={styles.cardSubtitle}>
-              {catName} • {fechaFormat}
+              {catName}
+              {medioNombre ? ` · ${medioNombre}` : ""} • {fechaFormat}
             </Text>
           </View>
         </View>
@@ -440,6 +455,15 @@ export default function ReportesScreen() {
           onChange={setCategoriasFiltroIds}
           wide={isDesktopLayout}
         />
+        <CategoryFilter
+          categorias={PAYMENT_METHODS}
+          counts={conteoPorMedio}
+          selectedIds={mediosFiltroIds}
+          onChange={setMediosFiltroIds}
+          wide={isDesktopLayout}
+          label="Medios de pago"
+          searchable={false}
+        />
         {hayFiltros ? (
           <TouchableOpacity
             style={styles.clearFiltersBtn}
@@ -458,13 +482,23 @@ export default function ReportesScreen() {
         }
         style={styles.chipsWrap}
       />
+      <CategoryChips
+        categorias={PAYMENT_METHODS}
+        selectedIds={mediosFiltroIds}
+        onRemove={(id) =>
+          setMediosFiltroIds((prev) => prev.filter((item) => item !== id))
+        }
+        style={styles.chipsWrap}
+      />
     </View>
   );
 
   const resumenTarjetas = categoriaTarjetasSeleccionada ? (
     <View style={styles.cardSummary}>
       <View style={styles.cardSummaryHeader}>
-        <Text style={styles.cardSummaryTitle}>Resumen de Tarjetas</Text>
+        <Text style={styles.cardSummaryTitle}>
+          Resumen de tarjeta de crédito
+        </Text>
         <Text style={styles.cardSummaryTotal}>
           ${totalTarjetas.toLocaleString("es-AR")}
         </Text>
@@ -759,6 +793,16 @@ export default function ReportesScreen() {
                         {modalConfig.gasto.categories?.name || "Desconocido"}
                       </Text>
                     </View>
+                    {getPaymentMethodId(modalConfig.gasto) ? (
+                      <View style={styles.detailRow}>
+                        <Text style={styles.detailLabel}>Medio de pago:</Text>
+                        <Text style={styles.detailValue}>
+                          {getPaymentMethodName(
+                            getPaymentMethodId(modalConfig.gasto),
+                          )}
+                        </Text>
+                      </View>
+                    ) : null}
                     {modalConfig.gasto.card_brand && (
                       <View style={styles.detailRow}>
                         <Text style={styles.detailLabel}>Tipo de tarjeta:</Text>
@@ -936,11 +980,13 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 8,
     marginTop: 12,
   },
   clearFiltersBtn: {
+    marginLeft: "auto",
     height: 44,
     justifyContent: "center",
     paddingHorizontal: 8,

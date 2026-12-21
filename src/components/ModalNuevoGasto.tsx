@@ -14,6 +14,11 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import {
+  CREDIT_CARD_BRANDS,
+  CREDIT_METHOD_ID,
+  PAYMENT_METHODS,
+} from "../constants/paymentMethods";
 import { ModalMaxWidth } from "../constants/theme";
 import { Category } from "../hooks/useVoiceExpense";
 
@@ -39,6 +44,8 @@ interface ModalNuevoGastoProps {
   setSelectedCategoryId: (id: string) => void;
   showDatePicker: boolean;
   setShowDatePicker: (show: boolean) => void;
+  paymentMethod: string;
+  setPaymentMethod: (id: string) => void;
   showCardFields?: boolean;
   cardBrand: string;
   setCardBrand: (brand: string) => void;
@@ -63,6 +70,8 @@ export default function ModalNuevoGasto({
   setSelectedCategoryId,
   showDatePicker,
   setShowDatePicker,
+  paymentMethod,
+  setPaymentMethod,
   showCardFields = false,
   cardBrand,
   setCardBrand,
@@ -203,27 +212,6 @@ export default function ModalNuevoGasto({
                     ]}
                     onPress={() => {
                       setSelectedCategoryId(cat.id);
-                      if (
-                        cat.name.normalize("NFD")
-                          .replace(/[\u0300-\u036f]/g, "")
-                          .trim()
-                          .toLowerCase()
-                          .match(/^tarjetas?$/)
-                      ) {
-                        const nextMonth = new Date(
-                          date.getFullYear(),
-                          date.getMonth() + 1,
-                          1,
-                        );
-                        setPaymentDueMonth(
-                          `${nextMonth.getFullYear()}-${String(
-                            nextMonth.getMonth() + 1,
-                          ).padStart(2, "0")}`,
-                        );
-                      } else {
-                        setCardBrand("");
-                        setPaymentDueMonth("");
-                      }
                       if (Platform.OS !== "web") Keyboard.dismiss();
                     }}
                   >
@@ -240,36 +228,75 @@ export default function ModalNuevoGasto({
                 ))}
               </View>
 
+              <Text style={styles.labelCategoria}>Medio de pago:</Text>
+              <View style={styles.categoriasContainer}>
+                {PAYMENT_METHODS.map((method) => (
+                  <TouchableOpacity
+                    key={method.id}
+                    style={[
+                      styles.chip,
+                      paymentMethod === method.id && styles.chipActive,
+                    ]}
+                    onPress={() => {
+                      setPaymentMethod(method.id);
+                      if (method.id === CREDIT_METHOD_ID) {
+                        if (!paymentDueMonth) {
+                          const nextMonth = new Date(
+                            date.getFullYear(),
+                            date.getMonth() + 1,
+                            1,
+                          );
+                          setPaymentDueMonth(
+                            `${nextMonth.getFullYear()}-${String(
+                              nextMonth.getMonth() + 1,
+                            ).padStart(2, "0")}`,
+                          );
+                        }
+                      } else {
+                        setCardBrand("");
+                        setPaymentDueMonth("");
+                      }
+                      if (Platform.OS !== "web") Keyboard.dismiss();
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        paymentMethod === method.id && styles.chipTextActive,
+                      ]}
+                    >
+                      {method.icon} {method.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
               {showCardFields && (
                 <>
                   <Text style={styles.labelCategoria}>Tipo de tarjeta:</Text>
                   <View style={styles.categoriasContainer}>
-                    {["VISA", "Mastercard", "American Express", "Otra"].map(
-                      (brand) => (
-                        <TouchableOpacity
-                          key={brand}
+                    {CREDIT_CARD_BRANDS.map((brand) => (
+                      <TouchableOpacity
+                        key={brand}
+                        style={[
+                          styles.chip,
+                          cardBrand === brand && styles.chipActive,
+                        ]}
+                        onPress={() => setCardBrand(brand)}
+                      >
+                        <Text
                           style={[
-                            styles.chip,
-                            cardBrand === brand && styles.chipActive,
+                            styles.chipText,
+                            cardBrand === brand && styles.chipTextActive,
                           ]}
-                          onPress={() => setCardBrand(brand)}
                         >
-                          <Text
-                            style={[
-                              styles.chipText,
-                              cardBrand === brand && styles.chipTextActive,
-                            ]}
-                          >
-                            {brand}
-                          </Text>
-                        </TouchableOpacity>
-                      ),
-                    )}
+                          {brand}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
                   </View>
 
-                  <Text style={styles.labelCategoria}>
-                    Mes de pago:
-                  </Text>
+                  <Text style={styles.labelCategoria}>Mes de pago:</Text>
                   {Platform.OS === "web" ? (
                     <View style={styles.webDateInputWrapper}>
                       <input
