@@ -36,7 +36,7 @@ import {
   getPaymentMethodName,
   PAYMENT_METHODS,
 } from "../../constants/paymentMethods";
-import { DesktopMaxWidth } from "../../constants/theme";
+import { DesktopMaxWidth, WideContentMaxWidth } from "../../constants/theme";
 import { buildCreditStatements } from "../../utils/creditCardStatements";
 import { getMonthBounds, getMonthKey, getMonthLabel } from "../../utils/month";
 
@@ -1143,7 +1143,6 @@ export default function GastosScreen() {
               {profileHeader}
               {summaryCard}
               {fixedCard}
-              {creditSummary}
               {categoryFilters}
               {mesActualAbierto ? (
                 gastosFiltrados.length === 0 ? (
@@ -1158,7 +1157,10 @@ export default function GastosScreen() {
               ) : null}
               {historialSection}
             </View>
-            <View style={styles.desktopRight}>{chartPanel}</View>
+            <View style={styles.desktopRight}>
+              {chartPanel}
+              {creditSummary}
+            </View>
           </View>
         </ScrollView>
       ) : (
@@ -1172,8 +1174,8 @@ export default function GastosScreen() {
               {profileHeader}
               {summaryCard}
               {fixedCard}
-              {creditSummary}
               {chartPanel}
+              {creditSummary}
               {categoryFilters}
             </View>
           }
@@ -1344,7 +1346,7 @@ const styles = StyleSheet.create({
 
   desktopLayout: {
     width: "100%",
-    maxWidth: 1180,
+    maxWidth: WideContentMaxWidth,
     alignSelf: "center",
     flexDirection: "row",
     alignItems: "flex-start",
@@ -1354,13 +1356,13 @@ const styles = StyleSheet.create({
   },
 
   desktopLeft: {
-    flex: 1.25,
+    flex: 1.2,
     minWidth: 420,
     flexDirection: "column",
   },
   desktopRight: {
-    flex: 0.75,
-    minWidth: 300,
+    flex: 0.8,
+    minWidth: 320,
   },
 
   desktopScroll: {

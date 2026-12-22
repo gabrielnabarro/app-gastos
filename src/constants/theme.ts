@@ -86,6 +86,8 @@ export const MaxContentWidth = 800;
 export const DesktopMaxWidth = 520;
 export const ModalMaxWidth = 480;
 export const ReportesMaxWidth = 1200;
+// Ancho máximo del contenido en pantallas grandes (web). Debajo de esto se adapta.
+export const WideContentMaxWidth = 1680;
 
 export const Radius = {
   small: 10,

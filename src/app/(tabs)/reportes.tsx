@@ -21,12 +21,15 @@ import CategoryFilter, { CategoryChips } from "../../components/CategoryFilter";
 import CreditCardSummary from "../../components/CreditCardSummary";
 import MonthlyBarChart from "../../components/MonthlyBarChart";
 import {
-  CREDIT_METHOD_ID,
   getPaymentMethodId,
   getPaymentMethodName,
   PAYMENT_METHODS,
 } from "../../constants/paymentMethods";
-import { DesktopMaxWidth, ModalMaxWidth } from "../../constants/theme";
+import {
+  DesktopMaxWidth,
+  ModalMaxWidth,
+  WideContentMaxWidth,
+} from "../../constants/theme";
 import { buildCreditStatements } from "../../utils/creditCardStatements";
 import { getMonthKey, getMonthLabel } from "../../utils/month";
 
@@ -255,10 +258,7 @@ export default function ReportesScreen() {
     );
   });
 
-  // El resumen de tarjetas aparece al filtrar por "Tarjeta Crédito" y toma el
-  // mes seleccionado como "mes actual".
-  const categoriaTarjetasSeleccionada =
-    mediosFiltroIds.includes(CREDIT_METHOD_ID);
+  // Resumen de tarjetas de crédito: toma el mes seleccionado como "mes actual".
   const estadosTarjeta = buildCreditStatements(listaGastos, mesSeleccionado);
 
   const hayFiltros =
@@ -456,12 +456,12 @@ export default function ReportesScreen() {
     </View>
   );
 
-  const resumenTarjetas = categoriaTarjetasSeleccionada ? (
+  const resumenTarjetas = (
     <CreditCardSummary
       statements={estadosTarjeta}
       baseMonthKey={mesSeleccionado}
     />
-  ) : null;
+  );
 
   const graficoCard = (
     <View style={styles.chartCard}>
@@ -535,7 +535,6 @@ export default function ReportesScreen() {
             <View style={styles.desktopLayout}>
               <View style={styles.desktopLeft}>
                 {filtrosCard}
-                {resumenTarjetas}
                 {tituloLista}
                 {gastosFiltrados.length === 0
                   ? textoVacio
@@ -543,8 +542,9 @@ export default function ReportesScreen() {
                       <View key={item.id}>{renderGastoDetalle({ item })}</View>
                     ))}
               </View>
-              <View style={[styles.desktopRight, styles.desktopRightSticky]}>
+              <View style={styles.desktopRight}>
                 {graficoCard}
+                {resumenTarjetas}
                 {statsCards}
               </View>
             </View>
@@ -558,7 +558,6 @@ export default function ReportesScreen() {
             </View>
             {filtrosCard}
           </View>
-          {resumenTarjetas}
           <FlatList
             data={gastosFiltrados}
             keyExtractor={(item) => item.id}
@@ -567,6 +566,7 @@ export default function ReportesScreen() {
             ListHeaderComponent={
               <>
                 {graficoCard}
+                {resumenTarjetas}
                 {statsCards}
                 {tituloLista}
               </>
@@ -794,7 +794,7 @@ const styles = StyleSheet.create({
   },
   desktopContent: {
     width: "100%",
-    maxWidth: 1180,
+    maxWidth: WideContentMaxWidth,
     alignSelf: "center",
     paddingHorizontal: 24,
   },
@@ -805,15 +805,13 @@ const styles = StyleSheet.create({
     gap: 24,
   },
   desktopLeft: {
-    flex: 1.25,
+    flex: 1.2,
     minWidth: 420,
   },
   desktopRight: {
-    flex: 0.75,
-    minWidth: 300,
+    flex: 0.8,
+    minWidth: 320,
   },
-  desktopRightSticky:
-    Platform.OS === "web" ? ({ position: "sticky", top: 16 } as object) : {},
   scrollPadding: {
     padding: 20,
     paddingBottom: 40,
