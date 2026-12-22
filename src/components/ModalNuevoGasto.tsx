@@ -21,6 +21,8 @@ import {
 } from "../constants/paymentMethods";
 import { ModalMaxWidth } from "../constants/theme";
 import { Category } from "../hooks/useVoiceExpense";
+import { addMonthsToKey } from "../utils/creditCardStatements";
+import { getMonthLabel } from "../utils/month";
 
 const toLocalISODate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
@@ -46,6 +48,11 @@ interface ModalNuevoGastoProps {
   setShowDatePicker: (show: boolean) => void;
   paymentMethod: string;
   setPaymentMethod: (id: string) => void;
+  installments: number;
+  setInstallments: (cuotas: number) => void;
+  /** Si viene definido, el gasto es un gasto fijo: descripción y categoría quedan fijas. */
+  fixedLabel?: string;
+  fixedCategoryLabel?: string;
   showCardFields?: boolean;
   cardBrand: string;
   setCardBrand: (brand: string) => void;
@@ -72,6 +79,10 @@ export default function ModalNuevoGasto({
   setShowDatePicker,
   paymentMethod,
   setPaymentMethod,
+  installments,
+  setInstallments,
+  fixedLabel,
+  fixedCategoryLabel,
   showCardFields = false,
   cardBrand,
   setCardBrand,
@@ -113,20 +124,33 @@ export default function ModalNuevoGasto({
             >
               <Text style={styles.modalTitle}>{title}</Text>
 
-              <TextInput
-                style={styles.input}
-                placeholder="Descripción (ej. Supermercado)"
-                placeholderTextColor="#94A3B8"
-                value={description}
-                onChangeText={setDescription}
-                returnKeyType="next"
-              />
+              {fixedLabel ? (
+                <View style={styles.fixedBanner}>
+                  <Text style={styles.fixedBannerTag}>Gasto fijo</Text>
+                  <Text style={styles.fixedBannerTitle}>{fixedLabel}</Text>
+                  {fixedCategoryLabel ? (
+                    <Text style={styles.fixedBannerMeta}>
+                      {fixedCategoryLabel}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : (
+                <TextInput
+                  style={styles.input}
+                  placeholder="Descripción (ej. Supermercado)"
+                  placeholderTextColor="#94A3B8"
+                  value={description}
+                  onChangeText={setDescription}
+                  returnKeyType="next"
+                />
+              )}
 
               <TextInput
                 style={styles.input}
                 placeholder="Monto (ej. 15000)"
                 placeholderTextColor="#94A3B8"
                 keyboardType="numeric"
+                autoFocus={!!fixedLabel}
                 value={amount}
                 onChangeText={setAmount}
                 returnKeyType="done"
@@ -196,37 +220,42 @@ export default function ModalNuevoGasto({
                 </>
               )}
 
-              <Text style={styles.labelCategoria}>Categoría:</Text>
-              <View style={styles.categoriasContainer}>
-                {categorias.length === 0 && (
-                  <Text style={styles.noCategoryText}>
-                    Sin categoría asignada
-                  </Text>
-                )}
-                {categorias.map((cat) => (
-                  <TouchableOpacity
-                    key={cat.id}
-                    style={[
-                      styles.chip,
-                      selectedCategoryId === cat.id && styles.chipActive,
-                    ]}
-                    onPress={() => {
-                      setSelectedCategoryId(cat.id);
-                      if (Platform.OS !== "web") Keyboard.dismiss();
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        selectedCategoryId === cat.id && styles.chipTextActive,
-                      ]}
-                    >
-                      {cat.icon ? `${cat.icon} ` : ""}
-                      {cat.name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+              {fixedLabel ? null : (
+                <>
+                  <Text style={styles.labelCategoria}>Categoría:</Text>
+                  <View style={styles.categoriasContainer}>
+                    {categorias.length === 0 && (
+                      <Text style={styles.noCategoryText}>
+                        Sin categoría asignada
+                      </Text>
+                    )}
+                    {categorias.map((cat) => (
+                      <TouchableOpacity
+                        key={cat.id}
+                        style={[
+                          styles.chip,
+                          selectedCategoryId === cat.id && styles.chipActive,
+                        ]}
+                        onPress={() => {
+                          setSelectedCategoryId(cat.id);
+                          if (Platform.OS !== "web") Keyboard.dismiss();
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.chipText,
+                            selectedCategoryId === cat.id &&
+                              styles.chipTextActive,
+                          ]}
+                        >
+                          {cat.icon ? `${cat.icon} ` : ""}
+                          {cat.name}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </>
+              )}
 
               <Text style={styles.labelCategoria}>Medio de pago:</Text>
               <View style={styles.categoriasContainer}>
@@ -296,7 +325,67 @@ export default function ModalNuevoGasto({
                     ))}
                   </View>
 
-                  <Text style={styles.labelCategoria}>Mes de pago:</Text>
+                  <Text style={styles.labelCategoria}>Cantidad de cuotas:</Text>
+                  <View style={styles.installmentsRow}>
+                    <TouchableOpacity
+                      style={styles.stepBtn}
+                      onPress={() =>
+                        setInstallments(Math.max(1, installments - 1))
+                      }
+                      accessibilityLabel="Menos cuotas"
+                    >
+                      <Text style={styles.stepText}>−</Text>
+                    </TouchableOpacity>
+                    <Text style={styles.installmentsValue}>{installments}</Text>
+                    <TouchableOpacity
+                      style={styles.stepBtn}
+                      onPress={() =>
+                        setInstallments(Math.min(60, installments + 1))
+                      }
+                      accessibilityLabel="Más cuotas"
+                    >
+                      <Text style={styles.stepText}>+</Text>
+                    </TouchableOpacity>
+                    <View style={styles.installmentChips}>
+                      {[1, 3, 6, 12].map((cuotas) => (
+                        <TouchableOpacity
+                          key={cuotas}
+                          style={[
+                            styles.chip,
+                            installments === cuotas && styles.chipActive,
+                          ]}
+                          onPress={() => setInstallments(cuotas)}
+                        >
+                          <Text
+                            style={[
+                              styles.chipText,
+                              installments === cuotas && styles.chipTextActive,
+                            ]}
+                          >
+                            {cuotas}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+                  {installments > 1 && parseFloat(amount) > 0 ? (
+                    <Text style={styles.installmentsHint}>
+                      {installments} cuotas de $
+                      {(parseFloat(amount) / installments).toLocaleString(
+                        "es-AR",
+                        { maximumFractionDigits: 2 },
+                      )}
+                      {/^\d{4}-\d{2}$/.test(paymentDueMonth)
+                        ? ` · de ${getMonthLabel(paymentDueMonth)} a ${getMonthLabel(
+                            addMonthsToKey(paymentDueMonth, installments - 1),
+                          )}`
+                        : ""}
+                    </Text>
+                  ) : null}
+
+                  <Text style={styles.labelCategoria}>
+                    Mes de pago (primera cuota):
+                  </Text>
                   {Platform.OS === "web" ? (
                     <View style={styles.webDateInputWrapper}>
                       <input
@@ -429,6 +518,55 @@ const styles = StyleSheet.create({
     borderColor: "#334155",
   },
   chipActive: { backgroundColor: "#3B82F6", borderColor: "#3B82F6" },
+  fixedBanner: {
+    backgroundColor: "#0F172A",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#334155",
+    padding: 14,
+    marginBottom: 12,
+  },
+  fixedBannerTag: {
+    color: "#7FB0FF",
+    fontSize: 12,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+  },
+  fixedBannerTitle: {
+    color: "#F8FAFC",
+    fontSize: 20,
+    fontWeight: "bold",
+    marginTop: 4,
+  },
+  fixedBannerMeta: { color: "#94A3B8", fontSize: 14, marginTop: 2 },
+  installmentsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 10,
+    marginBottom: 8,
+  },
+  stepBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "#0F172A",
+    borderWidth: 1,
+    borderColor: "#334155",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepText: { color: "#F8FAFC", fontSize: 20, fontWeight: "600" },
+  installmentsValue: {
+    color: "#F8FAFC",
+    fontSize: 20,
+    fontWeight: "bold",
+    minWidth: 28,
+    textAlign: "center",
+  },
+  installmentChips: { flexDirection: "row", gap: 8, marginLeft: 6 },
+  installmentsHint: { color: "#7FB0FF", fontSize: 13, marginBottom: 8 },
   chipText: { color: "#94A3B8", fontSize: 14, fontWeight: "500" },
   chipTextActive: { color: "#FFF", fontWeight: "bold" },
   noCategoryText: {

@@ -23,6 +23,7 @@ export interface Transaction {
   category_id: string | null;
   payment_method_id: string | null;
   payment_method?: string | null;
+  installments?: number | null;
   card_brand: string | null;
   payment_due_month: string | null;
   categories: { name: string; icon: string };
@@ -115,6 +116,19 @@ export default function ModalDetalleGasto({
                     <View style={styles.detailRow}>
                       <Text style={styles.detailLabel}>Tipo de tarjeta:</Text>
                       <Text style={styles.detailValue}>{gasto.card_brand}</Text>
+                    </View>
+                  )}
+                  {Number(gasto.installments) > 1 && (
+                    <View style={styles.detailRow}>
+                      <Text style={styles.detailLabel}>Cuotas:</Text>
+                      <Text style={styles.detailValue}>
+                        {gasto.installments} de $
+                        {(
+                          Number(gasto.amount) / Number(gasto.installments)
+                        ).toLocaleString("es-AR", {
+                          maximumFractionDigits: 2,
+                        })}
+                      </Text>
                     </View>
                   )}
                   {gasto.payment_due_month && (

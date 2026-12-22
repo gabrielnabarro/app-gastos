@@ -18,6 +18,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../../supabase";
 import CategoryFilter, { CategoryChips } from "../../components/CategoryFilter";
+import CreditCardSummary from "../../components/CreditCardSummary";
 import MonthlyBarChart from "../../components/MonthlyBarChart";
 import {
   CREDIT_METHOD_ID,
@@ -26,6 +27,7 @@ import {
   PAYMENT_METHODS,
 } from "../../constants/paymentMethods";
 import { DesktopMaxWidth, ModalMaxWidth } from "../../constants/theme";
+import { buildCreditStatements } from "../../utils/creditCardStatements";
 import { getMonthKey, getMonthLabel } from "../../utils/month";
 
 interface Transaction {
@@ -36,6 +38,7 @@ interface Transaction {
   created_at: string; // <-- Agregamos este campo para extraer el horario
   category_id: string;
   payment_method?: string | null;
+  installments?: number | null;
   card_brand: string | null;
   payment_due_month: string | null;
   categories: { name: string; icon: string };
@@ -252,51 +255,11 @@ export default function ReportesScreen() {
     );
   });
 
-  // El resumen solo suma los gastos pagados con tarjeta de crédito.
+  // El resumen de tarjetas aparece al filtrar por "Tarjeta Crédito" y toma el
+  // mes seleccionado como "mes actual".
   const categoriaTarjetasSeleccionada =
     mediosFiltroIds.includes(CREDIT_METHOD_ID);
-  const gastosTarjeta = gastosFiltrados.filter(
-    (gasto) => getPaymentMethodId(gasto) === CREDIT_METHOD_ID,
-  );
-
-  const tarjetasPorMarca = categoriaTarjetasSeleccionada
-    ? gastosTarjeta.reduce(
-        (totales, gasto) => {
-          const brand = gasto.card_brand || "Sin especificar";
-          totales[brand] = (totales[brand] || 0) + Number(gasto.amount);
-          return totales;
-        },
-        {} as Record<string, number>,
-      )
-    : {};
-
-  const totalTarjetas = Object.values(tarjetasPorMarca).reduce(
-    (total, amount) => total + amount,
-    0,
-  );
-
-  const pagosPorMes = categoriaTarjetasSeleccionada
-    ? gastosTarjeta.reduce(
-        (totales, gasto) => {
-          const month =
-            gasto.payment_due_month ||
-            (() => {
-              const date = new Date(`${gasto.date}T00:00:00`);
-              const nextMonth = new Date(
-                date.getFullYear(),
-                date.getMonth() + 1,
-                1,
-              );
-              return `${nextMonth.getFullYear()}-${String(
-                nextMonth.getMonth() + 1,
-              ).padStart(2, "0")}`;
-            })();
-          totales[month] = (totales[month] || 0) + Number(gasto.amount);
-          return totales;
-        },
-        {} as Record<string, number>,
-      )
-    : {};
+  const estadosTarjeta = buildCreditStatements(listaGastos, mesSeleccionado);
 
   const hayFiltros =
     searchQuery.trim() !== "" ||
@@ -494,35 +457,10 @@ export default function ReportesScreen() {
   );
 
   const resumenTarjetas = categoriaTarjetasSeleccionada ? (
-    <View style={styles.cardSummary}>
-      <View style={styles.cardSummaryHeader}>
-        <Text style={styles.cardSummaryTitle}>
-          Resumen de tarjeta de crédito
-        </Text>
-        <Text style={styles.cardSummaryTotal}>
-          ${totalTarjetas.toLocaleString("es-AR")}
-        </Text>
-      </View>
-      {Object.entries(tarjetasPorMarca).map(([brand, amount]) => (
-        <View key={brand} style={styles.cardSummaryRow}>
-          <Text style={styles.cardSummaryLabel}>{brand}</Text>
-          <Text style={styles.cardSummaryAmount}>
-            ${amount.toLocaleString("es-AR")}
-          </Text>
-        </View>
-      ))}
-      {Object.keys(pagosPorMes).length > 0 && (
-        <View style={styles.cardDueList}>
-          {Object.entries(pagosPorMes)
-            .sort(([a], [b]) => a.localeCompare(b))
-            .map(([month, amount]) => (
-              <Text key={month} style={styles.cardDueText}>
-                Pago {getMonthLabel(month)}: ${amount.toLocaleString("es-AR")}
-              </Text>
-            ))}
-        </View>
-      )}
-    </View>
+    <CreditCardSummary
+      statements={estadosTarjeta}
+      baseMonthKey={mesSeleccionado}
+    />
   ) : null;
 
   const graficoCard = (
