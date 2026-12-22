@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import { Platform } from "react-native";
-import { Palette } from "../../constants/theme";
+import { Palette, WideContentMaxWidth } from "../../constants/theme";
 
 export default function TabsLayout() {
   const isWeb = Platform.OS === "web";
@@ -33,7 +33,7 @@ export default function TabsLayout() {
           ...(isWeb
             ? {
                 width: "100%",
-                maxWidth: 1180,
+                maxWidth: WideContentMaxWidth,
                 alignSelf: "center",
               }
             : {}),
