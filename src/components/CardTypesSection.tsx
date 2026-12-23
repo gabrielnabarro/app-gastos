@@ -1,0 +1,256 @@
+// src/components/CardTypesSection.tsx
+import { Ionicons } from "@expo/vector-icons";
+import { useState } from "react";
+import {
+    Modal,
+    Pressable,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
+} from "react-native";
+import { ModalMaxWidth } from "../constants/theme";
+import { CardType, useCardTypes } from "../hooks/useCardTypes";
+import { showAlert } from "../hooks/useVoiceExpense";
+import ModalConfirmarEliminacion from "./ModalConfirmarEliminacion";
+
+export default function CardTypesSection() {
+  const { items, available, add, rename, remove } = useCardTypes();
+  const [formVisible, setFormVisible] = useState(false);
+  const [editing, setEditing] = useState<CardType | null>(null);
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [toDelete, setToDelete] = useState<CardType | null>(null);
+
+  const abrirNuevo = () => {
+    setEditing(null);
+    setName("");
+    setFormVisible(true);
+  };
+
+  const abrirEditar = (item: CardType) => {
+    setEditing(item);
+    setName(item.name);
+    setFormVisible(true);
+  };
+
+  const guardar = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      if (editing) await rename(editing.id, name);
+      else await add(name);
+      setFormVisible(false);
+    } catch (error: any) {
+      showAlert("Tipos de tarjeta", error.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const eliminar = async () => {
+    if (!toDelete) return;
+    try {
+      await remove(toDelete.id);
+    } catch (error: any) {
+      showAlert("Tipos de tarjeta", error.message);
+    } finally {
+      setToDelete(null);
+    }
+  };
+
+  return (
+    <View style={styles.section}>
+      <View style={styles.header}>
+        <View style={styles.flex}>
+          <Text style={styles.title}>Tipos de tarjeta</Text>
+          <Text style={styles.subtitle}>
+            Se usan al cargar gastos con tarjeta de crédito.
+          </Text>
+        </View>
+        {available ? (
+          <TouchableOpacity
+            style={styles.addButton}
+            onPress={abrirNuevo}
+            accessibilityLabel="Nuevo tipo de tarjeta"
+          >
+            <Ionicons name="add" size={22} color="#FFFFFF" />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
+      {!available ? (
+        <Text style={styles.warning}>
+          No se pudieron cargar los tipos de tarjeta. Falta correr la migración
+          20261223 en Supabase.
+        </Text>
+      ) : (
+        items.map((item) => (
+          <View key={item.id} style={styles.row}>
+            <Ionicons name="card-outline" size={20} color="#7FB0FF" />
+            <Text style={styles.rowName} numberOfLines={1}>
+              {item.name}
+            </Text>
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => abrirEditar(item)}
+              accessibilityLabel={`Editar ${item.name}`}
+            >
+              <Ionicons name="pencil" size={17} color="#3B82F6" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.iconButton, styles.deleteButton]}
+              onPress={() => setToDelete(item)}
+              accessibilityLabel={`Eliminar ${item.name}`}
+            >
+              <Ionicons name="trash" size={17} color="#EF4444" />
+            </TouchableOpacity>
+          </View>
+        ))
+      )}
+
+      <Modal
+        visible={formVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setFormVisible(false)}
+      >
+        <Pressable style={styles.overlay} onPress={() => setFormVisible(false)}>
+          <Pressable style={styles.modal} onPress={() => {}}>
+            <Text style={styles.modalTitle}>
+              {editing ? "Editar tipo de tarjeta" : "Nuevo tipo de tarjeta"}
+            </Text>
+            {editing ? (
+              <Text style={styles.modalHint}>
+                Los gastos que ya usaban "{editing.name}" pasan a usar el nombre
+                nuevo.
+              </Text>
+            ) : null}
+            <TextInput
+              style={styles.input}
+              placeholder="Nombre (ej. Mastercard)"
+              placeholderTextColor="#94A3B8"
+              value={name}
+              onChangeText={setName}
+              autoFocus
+              returnKeyType="done"
+              onSubmitEditing={guardar}
+            />
+            <View style={styles.buttons}>
+              <TouchableOpacity
+                style={[styles.button, styles.cancel]}
+                onPress={() => setFormVisible(false)}
+              >
+                <Text style={styles.cancelText}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.button,
+                  styles.save,
+                  (!name.trim() || saving) && styles.disabled,
+                ]}
+                onPress={guardar}
+                disabled={!name.trim() || saving}
+              >
+                <Text style={styles.saveText}>Guardar</Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <ModalConfirmarEliminacion
+        visible={!!toDelete}
+        onClose={() => setToDelete(null)}
+        onConfirm={eliminar}
+        title="Eliminar tipo de tarjeta"
+        message={`¿Eliminar "${toDelete?.name ?? ""}"? Los gastos que ya la usan se conservan y aparecen en "Otras tarjetas" del resumen.`}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  section: { marginBottom: 24 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 12,
+  },
+  title: { color: "#F8FAFC", fontSize: 20, fontWeight: "600" },
+  subtitle: { color: "#94A3B8", fontSize: 13, marginTop: 2 },
+  addButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#3B82F6",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  warning: { color: "#FBBF24", fontSize: 14 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "#1E293B",
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 10,
+  },
+  rowName: { flex: 1, color: "#F8FAFC", fontSize: 16, fontWeight: "600" },
+  iconButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: "#0F172A",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  deleteButton: { backgroundColor: "#2A1620" },
+  overlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.7)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  modal: {
+    width: "100%",
+    maxWidth: ModalMaxWidth,
+    backgroundColor: "#1E293B",
+    borderRadius: 24,
+    padding: 24,
+  },
+  modalTitle: {
+    color: "#F8FAFC",
+    fontSize: 20,
+    fontWeight: "bold",
+    marginBottom: 12,
+  },
+  modalHint: { color: "#94A3B8", fontSize: 13, marginBottom: 12 },
+  input: {
+    backgroundColor: "#0F172A",
+    color: "#F8FAFC",
+    height: 48,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: "#334155",
+  },
+  buttons: { flexDirection: "row", gap: 12, marginTop: 20 },
+  button: {
+    flex: 1,
+    height: 48,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cancel: { backgroundColor: "#334155" },
+  cancelText: { color: "#F8FAFC", fontWeight: "600" },
+  save: { backgroundColor: "#3B82F6" },
+  saveText: { color: "#FFFFFF", fontWeight: "bold" },
+  disabled: { opacity: 0.5 },
+});

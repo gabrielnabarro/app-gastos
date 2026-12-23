@@ -1,8 +1,8 @@
 // src/components/CreditCardSummary.tsx
 import { StyleSheet, Text, View } from "react-native";
 import {
-    addMonthsToKey,
-    CreditStatements,
+  addMonthsToKey,
+  CreditStatements,
 } from "../utils/creditCardStatements";
 import { getMonthLabel } from "../utils/month";
 
@@ -17,6 +17,7 @@ const BRAND_COLORS: Record<string, string> = {
   VISA: "#60A5FA",
   "American Express": "#34D399",
 };
+const EXTRA_COLORS = ["#F59E0B", "#EC4899", "#8B5CF6", "#06B6D4", "#F97316"];
 
 const money = (n: number) =>
   `$${n.toLocaleString("es-AR", { maximumFractionDigits: 2 })}`;
@@ -58,13 +59,19 @@ export default function CreditCardSummary({
       </View>
 
       <View style={styles.brandsWrap}>
-        {statements.brands.map((brand) => (
+        {statements.brands.map((brand, index) => (
           <View key={brand.brand} style={styles.brandCard}>
             <View style={styles.brandHeader}>
               <View
                 style={[
                   styles.brandDot,
-                  { backgroundColor: BRAND_COLORS[brand.brand] ?? "#94A3B8" },
+                  {
+                    backgroundColor:
+                      BRAND_COLORS[brand.brand] ??
+                      (brand.brand === "Otras tarjetas"
+                        ? "#94A3B8"
+                        : EXTRA_COLORS[index % EXTRA_COLORS.length]),
+                  },
                 ]}
               />
               <Text style={styles.brandName}>{brand.brand}</Text>

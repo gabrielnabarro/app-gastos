@@ -50,6 +50,8 @@ interface ModalNuevoGastoProps {
   setPaymentMethod: (id: string) => void;
   installments: number;
   setInstallments: (cuotas: number) => void;
+  /** Tipos de tarjeta disponibles (por defecto VISA y American Express). */
+  cardBrands?: string[];
   /** Si viene definido, el gasto es un gasto fijo: descripción y categoría quedan fijas. */
   fixedLabel?: string;
   fixedCategoryLabel?: string;
@@ -81,6 +83,7 @@ export default function ModalNuevoGasto({
   setPaymentMethod,
   installments,
   setInstallments,
+  cardBrands,
   fixedLabel,
   fixedCategoryLabel,
   showCardFields = false,
@@ -89,6 +92,13 @@ export default function ModalNuevoGasto({
   paymentDueMonth,
   setPaymentDueMonth,
 }: ModalNuevoGastoProps) {
+  const brandOptions =
+    cardBrands && cardBrands.length > 0
+      ? [...cardBrands]
+      : [...CREDIT_CARD_BRANDS];
+  if (cardBrand && !brandOptions.includes(cardBrand)) {
+    brandOptions.push(cardBrand);
+  }
   const { height } = useWindowDimensions();
 
   return (
@@ -304,7 +314,7 @@ export default function ModalNuevoGasto({
                 <>
                   <Text style={styles.labelCategoria}>Tipo de tarjeta:</Text>
                   <View style={styles.categoriasContainer}>
-                    {CREDIT_CARD_BRANDS.map((brand) => (
+                    {brandOptions.map((brand) => (
                       <TouchableOpacity
                         key={brand}
                         style={[

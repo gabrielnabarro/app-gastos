@@ -7,14 +7,25 @@ export interface FixedExpenseItem {
   id: string;
   description: string;
   categoryLabel: string;
-  /** Monto ya cargado este mes (si el gasto fijo ya se cargó). */
+  /** Monto cargado en el mes elegido (null si todavía no se cargó). */
   loadedAmount: number | null;
+  /** Id del gasto cargado, para poder marcarlo como pagado. */
+  transactionId: string | null;
+  paid: boolean;
+}
+
+export interface FixedMonthOption {
+  key: string;
+  label: string;
 }
 
 interface FixedExpensesCardProps {
   items: FixedExpenseItem[];
-  monthLabel: string;
+  months: FixedMonthOption[];
+  selectedMonthKey: string;
+  onSelectMonth: (key: string) => void;
   onLoad: (id: string) => void;
+  onTogglePaid: (transactionId: string, paid: boolean) => void;
   onManage: () => void;
 }
 
@@ -23,13 +34,19 @@ const money = (n: number) =>
 
 export default function FixedExpensesCard({
   items,
-  monthLabel,
+  months,
+  selectedMonthKey,
+  onSelectMonth,
   onLoad,
+  onTogglePaid,
   onManage,
 }: FixedExpensesCardProps) {
-  const pendientes = items.filter((item) => item.loadedAmount === null).length;
+  const sinCargar = items.filter((item) => item.loadedAmount === null).length;
+  const porPagar = items.filter(
+    (item) => item.loadedAmount !== null && !item.paid,
+  ).length;
   const [abierto, setAbierto] = useState<boolean | null>(null);
-  const expandido = abierto ?? pendientes > 0;
+  const expandido = abierto ?? sinCargar + porPagar > 0;
 
   if (items.length === 0) {
     return (
@@ -50,6 +67,16 @@ export default function FixedExpensesCard({
     );
   }
 
+  const resumen =
+    sinCargar + porPagar === 0
+      ? "Todo cargado y pago"
+      : [
+          sinCargar > 0 ? `${sinCargar} sin cargar` : null,
+          porPagar > 0 ? `${porPagar} por pagar` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+
   return (
     <View style={styles.card}>
       <TouchableOpacity
@@ -59,12 +86,8 @@ export default function FixedExpensesCard({
         accessibilityState={{ expanded: expandido }}
       >
         <View style={styles.flex}>
-          <Text style={styles.title}>Gastos fijos de {monthLabel}</Text>
-          <Text style={styles.meta}>
-            {pendientes === 0
-              ? "Todos cargados"
-              : `${pendientes} ${pendientes === 1 ? "pendiente" : "pendientes"} de ${items.length}`}
-          </Text>
+          <Text style={styles.title}>Gastos fijos</Text>
+          <Text style={styles.meta}>{resumen}</Text>
         </View>
         <Ionicons
           name={expandido ? "chevron-up" : "chevron-down"}
@@ -75,6 +98,30 @@ export default function FixedExpensesCard({
 
       {expandido ? (
         <View style={styles.body}>
+          <View style={styles.monthsRow}>
+            {months.map((month) => {
+              const activo = month.key === selectedMonthKey;
+              return (
+                <TouchableOpacity
+                  key={month.key}
+                  style={[styles.monthChip, activo && styles.monthChipActive]}
+                  onPress={() => onSelectMonth(month.key)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: activo }}
+                >
+                  <Text
+                    style={[
+                      styles.monthChipText,
+                      activo && styles.monthChipTextActive,
+                    ]}
+                  >
+                    {month.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
           {items.map((item) => {
             const cargado = item.loadedAmount !== null;
             return (
@@ -88,15 +135,35 @@ export default function FixedExpensesCard({
                   </Text>
                 </View>
                 {cargado ? (
-                  <View style={styles.doneBox}>
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={18}
-                      color="#4ADE80"
-                    />
-                    <Text style={styles.doneText}>
+                  <View style={styles.loadedBox}>
+                    <Text style={styles.amountText}>
                       {money(item.loadedAmount ?? 0)}
                     </Text>
+                    <TouchableOpacity
+                      style={styles.paidBtn}
+                      onPress={() =>
+                        item.transactionId
+                          ? onTogglePaid(item.transactionId, !item.paid)
+                          : undefined
+                      }
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: item.paid }}
+                      accessibilityLabel={`Pagado: ${item.description}`}
+                    >
+                      <Ionicons
+                        name={item.paid ? "checkbox" : "square-outline"}
+                        size={24}
+                        color={item.paid ? "#4ADE80" : "#94A3B8"}
+                      />
+                      <Text
+                        style={[
+                          styles.paidText,
+                          item.paid && styles.paidTextOn,
+                        ]}
+                      >
+                        {item.paid ? "Pago" : "Pagar"}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                 ) : (
                   <TouchableOpacity
@@ -149,6 +216,18 @@ const styles = StyleSheet.create({
   title: { color: "#F8FAFC", fontSize: 16, fontWeight: "700" },
   meta: { color: "#94A3B8", fontSize: 13, marginTop: 2 },
   body: { marginTop: 12 },
+  monthsRow: { flexDirection: "row", gap: 8, marginBottom: 8 },
+  monthChip: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    backgroundColor: "#0F172A",
+    borderWidth: 1,
+    borderColor: "#334155",
+  },
+  monthChipActive: { backgroundColor: "#1D3A6B", borderColor: "#3B82F6" },
+  monthChipText: { color: "#94A3B8", fontSize: 13, fontWeight: "600" },
+  monthChipTextActive: { color: "#BFD8FF" },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -158,8 +237,11 @@ const styles = StyleSheet.create({
     borderTopColor: "#334155",
   },
   rowTitle: { color: "#F8FAFC", fontSize: 15, fontWeight: "600" },
-  doneBox: { flexDirection: "row", alignItems: "center", gap: 6 },
-  doneText: { color: "#4ADE80", fontSize: 14, fontWeight: "700" },
+  loadedBox: { flexDirection: "row", alignItems: "center", gap: 12 },
+  amountText: { color: "#F8FAFC", fontSize: 14, fontWeight: "700" },
+  paidBtn: { flexDirection: "row", alignItems: "center", gap: 6 },
+  paidText: { color: "#94A3B8", fontSize: 13, fontWeight: "600" },
+  paidTextOn: { color: "#4ADE80" },
   loadBtn: {
     backgroundColor: "#3B82F6",
     borderRadius: 10,

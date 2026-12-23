@@ -1,8 +1,8 @@
 // src/utils/creditCardStatements.ts
 import {
-    CREDIT_CARD_BRANDS,
-    CREDIT_METHOD_ID,
-    getPaymentMethodId,
+  CREDIT_CARD_BRANDS,
+  CREDIT_METHOD_ID,
+  getPaymentMethodId,
 } from "../constants/paymentMethods";
 
 export interface CreditTx {
@@ -69,8 +69,9 @@ const emptyStatement = (brand: string): BrandStatement => ({
 export function buildCreditStatements(
   txs: CreditTx[],
   baseMonthKey: string,
+  brandNames: string[] = CREDIT_CARD_BRANDS,
 ): CreditStatements {
-  const brandsOrder = [...CREDIT_CARD_BRANDS, OTHER_BRANDS_LABEL];
+  const brandsOrder = [...brandNames, OTHER_BRANDS_LABEL];
   const porMarca: Record<string, BrandStatement> = {};
   brandsOrder.forEach((brand) => {
     porMarca[brand] = emptyStatement(brand);
@@ -78,9 +79,7 @@ export function buildCreditStatements(
 
   if (!baseMonthKey) {
     return {
-      brands: brandsOrder
-        .map((b) => porMarca[b])
-        .slice(0, CREDIT_CARD_BRANDS.length),
+      brands: brandsOrder.map((b) => porMarca[b]).slice(0, brandNames.length),
       totalEsteMes: 0,
       totalProximoMes: 0,
     };
@@ -91,7 +90,7 @@ export function buildCreditStatements(
   txs.forEach((tx) => {
     if (getPaymentMethodId(tx) !== CREDIT_METHOD_ID) return;
     const brand =
-      tx.card_brand && CREDIT_CARD_BRANDS.includes(tx.card_brand)
+      tx.card_brand && brandNames.includes(tx.card_brand)
         ? tx.card_brand
         : OTHER_BRANDS_LABEL;
     const estado = porMarca[brand];
@@ -126,7 +125,7 @@ export function buildCreditStatements(
   // VISA y American Express se muestran siempre; "Otras" solo si tiene datos.
   const brands = todas.filter(
     (estado) =>
-      CREDIT_CARD_BRANDS.includes(estado.brand) ||
+      brandNames.includes(estado.brand) ||
       estado.pagaEsteMes > 0 ||
       estado.proximoMes > 0 ||
       estado.posteriores.length > 0,

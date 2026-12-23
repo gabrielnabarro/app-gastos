@@ -1,5 +1,6 @@
 // src/app/(tabs)/gastos.tsx
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -37,7 +38,11 @@ import {
   PAYMENT_METHODS,
 } from "../../constants/paymentMethods";
 import { DesktopMaxWidth, WideContentMaxWidth } from "../../constants/theme";
-import { buildCreditStatements } from "../../utils/creditCardStatements";
+import { useCardTypes } from "../../hooks/useCardTypes";
+import {
+  addMonthsToKey,
+  buildCreditStatements,
+} from "../../utils/creditCardStatements";
 import { getMonthBounds, getMonthKey, getMonthLabel } from "../../utils/month";
 
 // 1. IMPORTAMOS NUESTRO CUSTOM HOOK Y SUS INTERFACES
@@ -46,6 +51,14 @@ import {
   showAlert,
   useVoiceExpense,
 } from "../../hooks/useVoiceExpense";
+
+// Más reciente primero: por fecha y, a igual fecha, el último cargado arriba.
+const ordenarRecientes = (
+  a: { date: string; created_at?: string },
+  b: { date: string; created_at?: string },
+) =>
+  b.date.localeCompare(a.date) ||
+  (b.created_at ?? "").localeCompare(a.created_at ?? "");
 
 interface FixedExpense {
   id: string;
@@ -65,6 +78,7 @@ interface Transaction {
   payment_method: string | null;
   installments?: number | null;
   fixed_expense_id?: string | null;
+  is_paid?: boolean | null;
   card_brand: string | null;
   payment_due_month: string | null;
   categories: { name: string; icon: string };
@@ -171,6 +185,23 @@ export default function GastosScreen() {
   const [fixedExpenseSeleccionado, setFixedExpenseSeleccionado] =
     useState<FixedExpense | null>(null);
   const [modalFijosVisible, setModalFijosVisible] = useState(false);
+  const [gastosFuturos, setGastosFuturos] = useState<Transaction[]>([]);
+  const [fixedMonthKey, setFixedMonthKey] = useState("");
+  const [ocultarTotal, setOcultarTotal] = useState(false);
+  const { names: tiposTarjeta } = useCardTypes();
+
+  useEffect(() => {
+    AsyncStorage.getItem("ocultar_total")
+      .then((valor) => setOcultarTotal(valor === "1"))
+      .catch(() => {});
+  }, []);
+
+  const toggleOcultarTotal = () => {
+    setOcultarTotal((actual) => {
+      AsyncStorage.setItem("ocultar_total", actual ? "0" : "1").catch(() => {});
+      return !actual;
+    });
+  };
   // "Tarjeta" ahora es un medio de pago, no una categoría.
   const categoriasFormulario = categorias.filter(
     (categoria) => !isCardCategory(categoria.name),
@@ -200,6 +231,7 @@ export default function GastosScreen() {
           .eq("user_id", userId)
           .lt("date", start)
           .order("date", { ascending: false })
+          .order("created_at", { ascending: false })
           .range(desde, desde + pagina - 1);
         if (error) throw error;
         acumulado.push(...(data || []));
@@ -242,21 +274,29 @@ export default function GastosScreen() {
       const monthKey = getMonthKey(new Date());
       const monthBounds = getMonthBounds(monthKey);
 
-      const [transaccionesRes, categoriasRes, hiddenRes] = await Promise.all([
-        supabase
-          .from("transactions")
-          .select("*, categories(name, icon)")
-          .eq("user_id", user.id)
-          .gte("date", monthBounds.start)
-          .lte("date", monthBounds.end)
-          .order("date", { ascending: false }),
-        supabase.from("categories").select("*"),
-        supabase
-          .from("hidden_categories")
-          .select("category_id")
-          .eq("user_id", user.id),
-        // .eq("user_id", user.id),
-      ]);
+      const [transaccionesRes, categoriasRes, hiddenRes, futurosRes] =
+        await Promise.all([
+          supabase
+            .from("transactions")
+            .select("*, categories(name, icon)")
+            .eq("user_id", user.id)
+            .gte("date", monthBounds.start)
+            .lte("date", monthBounds.end)
+            .order("date", { ascending: false })
+            .order("created_at", { ascending: false }),
+          supabase.from("categories").select("*"),
+          supabase
+            .from("hidden_categories")
+            .select("category_id")
+            .eq("user_id", user.id),
+          supabase
+            .from("transactions")
+            .select("*, categories(name, icon)")
+            .eq("user_id", user.id)
+            .gt("date", monthBounds.end)
+            .order("date", { ascending: false })
+            .order("created_at", { ascending: false }),
+        ]);
 
       if (transaccionesRes.error) throw transaccionesRes.error;
       if (categoriasRes.error) throw categoriasRes.error;
@@ -266,6 +306,7 @@ export default function GastosScreen() {
           : (hiddenRes.data || []).map((item) => item.category_id);
 
       setListaGastos(transaccionesRes.data || []);
+      setGastosFuturos(futurosRes.error ? [] : futurosRes.data || []);
       setMesActualKey(monthKey);
       cargarGastosFijos(user.id);
       cargarHistorial(user.id, monthKey).catch((error: any) =>
@@ -468,17 +509,7 @@ export default function GastosScreen() {
 
         if (error) throw error;
 
-        const porFechaDesc = (a: Transaction, b: Transaction) =>
-          new Date(b.date).getTime() - new Date(a.date).getTime();
-        const esMesActual = data.date.slice(0, 7) >= mesActualKey;
-        setListaGastos((prev) => {
-          const sinEste = prev.filter((gasto) => gasto.id !== editingExpenseId);
-          return esMesActual ? [...sinEste, data].sort(porFechaDesc) : sinEste;
-        });
-        setHistorial((prev) => {
-          const sinEste = prev.filter((gasto) => gasto.id !== editingExpenseId);
-          return esMesActual ? sinEste : [...sinEste, data].sort(porFechaDesc);
-        });
+        colocarGasto(data);
         setEditingExpenseId(null);
         setDescription("");
         setAmount("");
@@ -503,6 +534,8 @@ export default function GastosScreen() {
         payment_method: paymentMethod || null,
         installments: showCardFields ? installments : 1,
         fixed_expense_id: fixedExpenseSeleccionado?.id ?? null,
+        // Los gastos fijos se cargan al llegar la factura: quedan pendientes de pago.
+        is_paid: fixedExpenseSeleccionado ? false : true,
         card_brand: showCardFields ? cardBrand || null : null,
         payment_due_month: showCardFields ? paymentDueMonth || null : null,
       };
@@ -515,13 +548,7 @@ export default function GastosScreen() {
 
       if (error) throw error;
 
-      const porFechaDesc = (a: Transaction, b: Transaction) =>
-        new Date(b.date).getTime() - new Date(a.date).getTime();
-      if (data.date.slice(0, 7) >= mesActualKey) {
-        setListaGastos([data, ...listaGastos].sort(porFechaDesc));
-      } else {
-        setHistorial((prev) => [data, ...prev].sort(porFechaDesc));
-      }
+      colocarGasto(data);
       setDescription("");
       setAmount("");
       setDate(new Date());
@@ -556,6 +583,9 @@ export default function GastosScreen() {
         prev.filter((gasto) => gasto.id !== gastoAEliminar),
       );
       setHistorial((prev) =>
+        prev.filter((gasto) => gasto.id !== gastoAEliminar),
+      );
+      setGastosFuturos((prev) =>
         prev.filter((gasto) => gasto.id !== gastoAEliminar),
       );
     } catch (error: any) {
@@ -660,14 +690,64 @@ export default function GastosScreen() {
 
   // Resumen de tarjetas de crédito: siempre del mes actual (VISA y American Express).
   const resumenTarjetas = buildCreditStatements(
-    [...listaGastos, ...historial],
+    [...listaGastos, ...gastosFuturos, ...historial],
     mesActualKey,
+    tiposTarjeta,
   );
+
+  // Gastos fijos: se pueden cargar para el mes actual y para el siguiente.
+  const mesSiguienteKey = mesActualKey ? addMonthsToKey(mesActualKey, 1) : "";
+  const mesFijosKey = fixedMonthKey || mesActualKey;
+  const mesesFijos = [mesActualKey, mesSiguienteKey]
+    .filter(Boolean)
+    .map((key) => {
+      const label = getMonthLabel(key);
+      return { key, label: label.charAt(0).toUpperCase() + label.slice(1) };
+    });
+
+  // Actualiza un gasto en las listas locales (mes actual, anteriores o siguientes).
+  const colocarGasto = (gasto: Transaction) => {
+    const mes = gasto.date.slice(0, 7);
+    const sinEste = (lista: Transaction[]) =>
+      lista.filter((item) => item.id !== gasto.id);
+    setListaGastos((prev) =>
+      mes === mesActualKey
+        ? [...sinEste(prev), gasto].sort(ordenarRecientes)
+        : sinEste(prev),
+    );
+    setHistorial((prev) =>
+      mes < mesActualKey
+        ? [...sinEste(prev), gasto].sort(ordenarRecientes)
+        : sinEste(prev),
+    );
+    setGastosFuturos((prev) =>
+      mes > mesActualKey
+        ? [...sinEste(prev), gasto].sort(ordenarRecientes)
+        : sinEste(prev),
+    );
+  };
+
+  const togglePagado = async (transactionId: string, pagado: boolean) => {
+    try {
+      const { data, error } = await supabase
+        .from("transactions")
+        .update({ is_paid: pagado })
+        .eq("id", transactionId)
+        .select("*, categories(name, icon)")
+        .single();
+      if (error) throw error;
+      colocarGasto(data);
+    } catch (error: any) {
+      showAlert("No se pudo actualizar el pago", error.message);
+    }
+  };
 
   // Gastos fijos del mes y su estado (cargado / pendiente).
   const fixedItems: FixedExpenseItem[] = fixedExpenses.map((fijo) => {
-    const cargados = listaGastos.filter(
-      (gasto) => gasto.fixed_expense_id === fijo.id,
+    const cargados = [...listaGastos, ...gastosFuturos].filter(
+      (gasto) =>
+        gasto.fixed_expense_id === fijo.id &&
+        gasto.date.slice(0, 7) === mesFijosKey,
     );
     const categoria = categorias.find((c) => c.id === fijo.category_id);
     return {
@@ -680,6 +760,10 @@ export default function GastosScreen() {
         cargados.length > 0
           ? cargados.reduce((acc, gasto) => acc + Number(gasto.amount), 0)
           : null,
+      transactionId: cargados.length > 0 ? cargados[0].id : null,
+      paid:
+        cargados.length > 0 &&
+        cargados.every((gasto) => gasto.is_paid !== false),
     };
   });
 
@@ -691,7 +775,12 @@ export default function GastosScreen() {
     setDescription(fijo.description);
     setSelectedCategoryId(fijo.category_id || "");
     setAmount("");
-    setDate(new Date());
+    if (mesFijosKey && mesFijosKey !== mesActualKey) {
+      const [anio, mes] = mesFijosKey.split("-").map(Number);
+      setDate(new Date(anio, mes - 1, 1));
+    } else {
+      setDate(new Date());
+    }
     setPaymentMethod("");
     setCardBrand("");
     setPaymentDueMonth("");
@@ -829,6 +918,7 @@ export default function GastosScreen() {
               {item.categories?.icon ? `${item.categories.icon} ` : ""}
               {catName}
               {medioNombre ? ` · ${medioNombre}` : ""} • {fechaFormat}
+              {item.is_paid === false ? " · Pendiente de pago" : ""}
             </Text>
           </View>
         </View>
@@ -860,7 +950,10 @@ export default function GastosScreen() {
   const fixedCard = (
     <FixedExpensesCard
       items={fixedItems}
-      monthLabel={getMonthLabel(mesActualKey)}
+      months={mesesFijos}
+      selectedMonthKey={mesFijosKey}
+      onSelectMonth={setFixedMonthKey}
+      onTogglePaid={togglePagado}
       onLoad={cargarGastoFijo}
       onManage={() => setModalFijosVisible(true)}
     />
@@ -914,14 +1007,31 @@ export default function GastosScreen() {
         radius={isDesktopLayout ? 110 : 90}
         innerRadius={isDesktopLayout ? 76 : 60}
         innerCircleColor={"#1E293B"}
-        centerLabelComponent={() => (
-          <View style={styles.centerLabel}>
-            <Text style={styles.centerLabelValue}>
-              ${totalFiltrado.toLocaleString("es-AR")}
-            </Text>
-            <Text style={styles.centerLabelText}>Total</Text>
-          </View>
-        )}
+        centerLabelComponent={() => {
+          const texto = ocultarTotal
+            ? "••••••"
+            : `$${totalFiltrado.toLocaleString("es-AR")}`;
+          const diametroInterior = (isDesktopLayout ? 76 : 60) * 2 - 24;
+          // El monto se achica para entrar siempre dentro del círculo.
+          const fontSize = Math.max(
+            11,
+            Math.min(
+              22,
+              Math.floor(diametroInterior / (Math.max(texto.length, 6) * 0.62)),
+            ),
+          );
+          return (
+            <View style={styles.centerLabel}>
+              <Text
+                style={[styles.centerLabelValue, { fontSize }]}
+                numberOfLines={1}
+              >
+                {texto}
+              </Text>
+              <Text style={styles.centerLabelText}>Total</Text>
+            </View>
+          );
+        }}
       />
       {Object.keys(gastosAgrupados).length > 0 && (
         <View style={styles.leyendaContainer}>
@@ -959,14 +1069,29 @@ export default function GastosScreen() {
         </View>
       </View>
 
-      <Text style={styles.summaryLabel}>Total de gastos registrados</Text>
+      <View style={styles.summaryLabelRow}>
+        <Text style={styles.summaryLabel}>Total de gastos registrados</Text>
+        <TouchableOpacity
+          onPress={toggleOcultarTotal}
+          accessibilityRole="button"
+          accessibilityLabel={ocultarTotal ? "Mostrar total" : "Ocultar total"}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Ionicons
+            name={ocultarTotal ? "eye-off-outline" : "eye-outline"}
+            size={20}
+            color="#DBEAFE"
+          />
+        </TouchableOpacity>
+      </View>
 
       <Text style={styles.summaryAmount}>
-        $
-        {totalFiltrado.toLocaleString("es-AR", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })}
+        {ocultarTotal
+          ? "$ ••••••"
+          : `$${totalFiltrado.toLocaleString("es-AR", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}`}
       </Text>
 
       <View style={styles.summaryDivider} />
@@ -1073,11 +1198,13 @@ export default function GastosScreen() {
   // Meses anteriores agrupados; respetan la búsqueda y el filtro de categorías.
   const mesesHistorial = (() => {
     const grupos: Record<string, Transaction[]> = {};
-    historial.filter(coincideFiltros).forEach((gasto) => {
-      const key = gasto.date.slice(0, 7);
-      if (!grupos[key]) grupos[key] = [];
-      grupos[key].push(gasto);
-    });
+    [...gastosFuturos, ...historial]
+      .filter(coincideFiltros)
+      .forEach((gasto) => {
+        const key = gasto.date.slice(0, 7);
+        if (!grupos[key]) grupos[key] = [];
+        grupos[key].push(gasto);
+      });
     return Object.keys(grupos)
       .sort()
       .reverse()
@@ -1091,7 +1218,7 @@ export default function GastosScreen() {
   const historialSection =
     mesesHistorial.length === 0 ? null : (
       <View style={styles.historyContainer}>
-        <Text style={styles.historyTitle}>Meses anteriores</Text>
+        <Text style={styles.historyTitle}>Otros meses</Text>
         {mesesHistorial.map(({ key, items, total }) => {
           const abierto = hayFiltros || mesesAbiertos.includes(key);
           return (
@@ -1281,6 +1408,7 @@ export default function GastosScreen() {
         setPaymentMethod={setPaymentMethod}
         installments={installments}
         setInstallments={setInstallments}
+        cardBrands={tiposTarjeta}
         fixedLabel={fixedExpenseSeleccionado?.description}
         fixedCategoryLabel={
           fixedExpenseSeleccionado
@@ -1541,6 +1669,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.16,
     shadowRadius: 14,
     elevation: 4,
+  },
+
+  summaryLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
   },
 
   centerLabel: {

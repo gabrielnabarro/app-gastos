@@ -30,6 +30,7 @@ import {
   ModalMaxWidth,
   WideContentMaxWidth,
 } from "../../constants/theme";
+import { useCardTypes } from "../../hooks/useCardTypes";
 import { buildCreditStatements } from "../../utils/creditCardStatements";
 import { getMonthKey, getMonthLabel } from "../../utils/month";
 
@@ -109,6 +110,7 @@ const deduplicateCategories = (
 };
 
 export default function ReportesScreen() {
+  const { names: tiposTarjeta } = useCardTypes();
   const { width } = useWindowDimensions();
   const isDesktopLayout = Platform.OS === "web" && width >= 900;
   const [listaGastos, setListaGastos] = useState<Transaction[]>([]);
@@ -141,7 +143,8 @@ export default function ReportesScreen() {
           .from("transactions")
           .select("*, categories(name, icon)")
           .eq("user_id", user.id)
-          .order("date", { ascending: false }),
+          .order("date", { ascending: false })
+          .order("created_at", { ascending: false }),
         supabase.from("categories").select("*"),
         supabase
           .from("hidden_categories")
@@ -259,7 +262,11 @@ export default function ReportesScreen() {
   });
 
   // Resumen de tarjetas de crédito: toma el mes seleccionado como "mes actual".
-  const estadosTarjeta = buildCreditStatements(listaGastos, mesSeleccionado);
+  const estadosTarjeta = buildCreditStatements(
+    listaGastos,
+    mesSeleccionado,
+    tiposTarjeta,
+  );
 
   const hayFiltros =
     searchQuery.trim() !== "" ||
