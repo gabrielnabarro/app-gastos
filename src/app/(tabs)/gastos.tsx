@@ -888,7 +888,9 @@ export default function GastosScreen() {
               {catName}
               {medioNombre ? ` · ${medioNombre}` : ""}
               {item.card_brand ? ` · ${item.card_brand}` : ""}
-              {` · Gasto de ${mesGasto}`}
+            </Text>
+            <Text style={styles.cardSubtitle}>
+              {`Gasto de ${mesGasto}`}
               {mesPago ? ` · Pago: ${mesPago}` : ""}
               {item.fixed_expense_id
                 ? item.is_paid === false
@@ -1866,10 +1868,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     flex: 1,
+    // Permite que el texto se achique o se corte en vez de empujar el monto fuera de la tarjeta.
+    minWidth: 0,
   },
 
   cardTextContainer: {
     flex: 1,
+    minWidth: 0,
     paddingRight: 8,
   },
 
@@ -1896,6 +1901,7 @@ const styles = StyleSheet.create({
   cardRight: {
     flexDirection: "row",
     alignItems: "center",
+    flexShrink: 0,
   },
 
   cardAmount: {

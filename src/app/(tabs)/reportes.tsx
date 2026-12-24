@@ -1,6 +1,6 @@
 // src/app/(tabs)/reportes.tsx
-import { useFocusEffect } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
@@ -301,8 +301,7 @@ export default function ReportesScreen() {
     }
     if (excluyePorTarjeta(gasto)) return false;
     if (estadoPagoFiltro !== "todos") {
-      const esTarjeta =
-        getPaymentMethodId(gasto) === CREDIT_METHOD_ID;
+      const esTarjeta = getPaymentMethodId(gasto) === CREDIT_METHOD_ID;
       const pagado = esTarjeta
         ? resumenPago(gasto.card_brand || "Otras tarjetas", mesSeleccionado)
         : gasto.is_paid !== false;
@@ -425,13 +424,17 @@ export default function ReportesScreen() {
       >
         <View style={styles.cardLeft}>
           <Text style={styles.cardIcon}>{item.categories?.icon || "📝"}</Text>
-          <View>
-            <Text style={styles.detailCardTitle}>{item.description}</Text>
+          <View style={styles.cardTextBox}>
+            <Text style={styles.detailCardTitle} numberOfLines={1}>
+              {item.description}
+            </Text>
             <Text style={styles.cardSubtitle}>
               {catName}
               {medioNombre ? ` · ${medioNombre}` : ""}
               {item.card_brand ? ` · ${item.card_brand}` : ""}
-              {` · Gasto de ${mesGasto}`}
+            </Text>
+            <Text style={styles.cardSubtitle}>
+              {`Gasto de ${mesGasto}`}
               {mesPago ? ` · Pago: ${mesPago}` : ""}
               {item.fixed_expense_id
                 ? item.is_paid === false
@@ -518,33 +521,33 @@ export default function ReportesScreen() {
           />
         ) : null}
         <View style={styles.estadoPagoRow}>
-            {(
-              [
-                ["todos", "Todos"],
-                ["pagos", "Pagados"],
-                ["pendientes", "Pendientes"],
-              ] as const
-            ).map(([valor, label]) => (
-              <TouchableOpacity
-                key={valor}
+          {(
+            [
+              ["todos", "Todos"],
+              ["pagos", "Pagados"],
+              ["pendientes", "Pendientes"],
+            ] as const
+          ).map(([valor, label]) => (
+            <TouchableOpacity
+              key={valor}
+              style={[
+                styles.estadoPagoChip,
+                estadoPagoFiltro === valor && styles.estadoPagoChipActive,
+              ]}
+              onPress={() => setEstadoPagoFiltro(valor)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: estadoPagoFiltro === valor }}
+            >
+              <Text
                 style={[
-                  styles.estadoPagoChip,
-                  estadoPagoFiltro === valor && styles.estadoPagoChipActive,
+                  styles.estadoPagoText,
+                  estadoPagoFiltro === valor && styles.estadoPagoTextActive,
                 ]}
-                onPress={() => setEstadoPagoFiltro(valor)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: estadoPagoFiltro === valor }}
               >
-                <Text
-                  style={[
-                    styles.estadoPagoText,
-                    estadoPagoFiltro === valor && styles.estadoPagoTextActive,
-                  ]}
-                >
-                  {label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+                {label}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </View>
         {hayFiltros ? (
           <TouchableOpacity
@@ -719,9 +722,7 @@ export default function ReportesScreen() {
                   >
                     <Ionicons
                       name={
-                        filtrosMovilAbiertos
-                          ? "chevron-up"
-                          : "chevron-down"
+                        filtrosMovilAbiertos ? "chevron-up" : "chevron-down"
                       }
                       size={22}
                       color="#F8FAFC"
@@ -1273,7 +1274,13 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     marginBottom: 12,
   },
-  cardLeft: { flexDirection: "row", alignItems: "center" },
+  cardLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    minWidth: 0,
+  },
+  cardTextBox: { flex: 1, minWidth: 0 },
   cardIcon: { fontSize: 24, marginRight: 16 },
   detailCardTitle: {
     fontSize: 16,
@@ -1282,7 +1289,13 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   cardSubtitle: { fontSize: 13, color: "#94A3B8" },
-  cardAmount: { fontSize: 16, fontWeight: "bold", color: "#EF4444" },
+  cardAmount: {
+    fontSize: 16,
+    fontWeight: "bold",
+    color: "#EF4444",
+    marginLeft: 12,
+    flexShrink: 0,
+  },
 
   /* Estilos del Modal Personalizado */
   modalOverlay: {
