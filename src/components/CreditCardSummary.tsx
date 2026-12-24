@@ -2,6 +2,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { CREDIT_CARD_BRANDS } from "../constants/paymentMethods";
 import { showAlert } from "../hooks/useVoiceExpense";
 import {
   addMonthsToKey,
@@ -17,9 +18,9 @@ interface CreditCardSummaryProps {
   baseMonthKey: string;
   title?: string;
   /** Compras para poder ver la lista de pagos de cada mes. */
-  transactions: CreditEntryTx[];
-  brandNames: string[];
-  isPaid: (brand: string, month: string) => boolean;
+  transactions?: CreditEntryTx[];
+  brandNames?: string[];
+  isPaid?: (brand: string, month: string) => boolean;
   /** Si es undefined (falta la migración) no se muestran los botones de pago. */
   onTogglePaid?: (brand: string, month: string, paid: boolean) => Promise<void>;
 }
@@ -42,9 +43,9 @@ export default function CreditCardSummary({
   statements,
   baseMonthKey,
   title = "Tarjetas de crédito",
-  transactions,
-  brandNames,
-  isPaid,
+  transactions = [],
+  brandNames = CREDIT_CARD_BRANDS,
+  isPaid = () => false,
   onTogglePaid,
 }: CreditCardSummaryProps) {
   const [abierto, setAbierto] = useState<boolean | null>(null);

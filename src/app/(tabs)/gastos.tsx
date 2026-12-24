@@ -38,11 +38,13 @@ import {
   PAYMENT_METHODS,
 } from "../../constants/paymentMethods";
 import { DesktopMaxWidth, WideContentMaxWidth } from "../../constants/theme";
+import { useCardPayments } from "../../hooks/useCardPayments";
 import { useCardTypes } from "../../hooks/useCardTypes";
 import {
   addMonthsToKey,
   buildCreditStatements,
 } from "../../utils/creditCardStatements";
+import { matchesSearch } from "../../utils/expenseSearch";
 import { getMonthBounds, getMonthKey, getMonthLabel } from "../../utils/month";
 
 // 1. IMPORTAMOS NUESTRO CUSTOM HOOK Y SUS INTERFACES
@@ -189,6 +191,11 @@ export default function GastosScreen() {
   const [fixedMonthKey, setFixedMonthKey] = useState("");
   const [ocultarTotal, setOcultarTotal] = useState(false);
   const { names: tiposTarjeta } = useCardTypes();
+  const {
+    isPaid: resumenPago,
+    setPaid: marcarResumenPago,
+    available: pagosDisponibles,
+  } = useCardPayments();
 
   useEffect(() => {
     AsyncStorage.getItem("ocultar_total")
@@ -640,25 +647,7 @@ export default function GastosScreen() {
     ) {
       return false;
     }
-    if (!searchQuery) return true;
-    const query = searchQuery.toLowerCase();
-    const matchDesc = gasto.description.toLowerCase().includes(query);
-    const matchCat = (gasto.categories?.name || "")
-      .toLowerCase()
-      .includes(query);
-    const fechaSplit = gasto.date.split("-");
-    const fechaLocal = new Date(
-      Number(fechaSplit[0]),
-      Number(fechaSplit[1]) - 1,
-      Number(fechaSplit[2]),
-    );
-    const fechaFormat = `${String(fechaLocal.getDate()).padStart(2, "0")}/${String(fechaLocal.getMonth() + 1).padStart(2, "0")}`;
-    return (
-      matchDesc ||
-      matchCat ||
-      fechaFormat.includes(query) ||
-      gasto.date.includes(query)
-    );
+    return matchesSearch(gasto, searchQuery);
   };
 
   const gastosFiltrados = listaGastos.filter(coincideFiltros);
@@ -963,6 +952,10 @@ export default function GastosScreen() {
     <CreditCardSummary
       statements={resumenTarjetas}
       baseMonthKey={mesActualKey}
+      transactions={[...listaGastos, ...gastosFuturos, ...historial]}
+      brandNames={tiposTarjeta}
+      isPaid={resumenPago}
+      onTogglePaid={pagosDisponibles ? marcarResumenPago : undefined}
     />
   );
 
