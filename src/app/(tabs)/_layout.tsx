@@ -26,9 +26,10 @@ export default function TabsLayout() {
           borderTopColor: Palette.border,
           borderTopWidth: 1,
 
-          height: (isWeb ? 64 : 56) + insets.bottom,
-          paddingTop: 5,
-          paddingBottom: (isWeb ? 8 : 4) + insets.bottom,
+          // Alto compacto: la pestaña (ícono + texto) más la zona segura del celular.
+          height: (isWeb ? 56 : 49) + insets.bottom,
+          paddingTop: 0,
+          paddingBottom: insets.bottom,
 
           elevation: 0,
           shadowOpacity: 0,
