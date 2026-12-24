@@ -21,6 +21,7 @@ import CategoryFilter, { CategoryChips } from "../../components/CategoryFilter";
 import CreditCardSummary from "../../components/CreditCardSummary";
 import MonthlyBarChart from "../../components/MonthlyBarChart";
 import {
+  CREDIT_METHOD_ID,
   getPaymentMethodId,
   getPaymentMethodName,
   PAYMENT_METHODS,
@@ -30,8 +31,10 @@ import {
   ModalMaxWidth,
   WideContentMaxWidth,
 } from "../../constants/theme";
+import { useCardPayments } from "../../hooks/useCardPayments";
 import { useCardTypes } from "../../hooks/useCardTypes";
 import { buildCreditStatements } from "../../utils/creditCardStatements";
+import { matchesSearch } from "../../utils/expenseSearch";
 import { getMonthKey, getMonthLabel } from "../../utils/month";
 
 interface Transaction {
@@ -111,6 +114,11 @@ const deduplicateCategories = (
 
 export default function ReportesScreen() {
   const { names: tiposTarjeta } = useCardTypes();
+  const {
+    isPaid: resumenPago,
+    setPaid: marcarResumenPago,
+    available: pagosDisponibles,
+  } = useCardPayments();
   const { width } = useWindowDimensions();
   const isDesktopLayout = Platform.OS === "web" && width >= 900;
   const [listaGastos, setListaGastos] = useState<Transaction[]>([]);
@@ -119,6 +127,15 @@ export default function ReportesScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [categoriasFiltroIds, setCategoriasFiltroIds] = useState<string[]>([]);
   const [mediosFiltroIds, setMediosFiltroIds] = useState<string[]>([]);
+  const [tarjetasFiltro, setTarjetasFiltro] = useState<string[]>([]);
+  // El subfiltro de tipo de tarjeta solo aplica si se filtra por Tarjeta Crédito.
+  const tarjetasActivas = mediosFiltroIds.includes(CREDIT_METHOD_ID)
+    ? tarjetasFiltro
+    : [];
+  const excluyePorTarjeta = (gasto: Transaction) =>
+    tarjetasActivas.length > 0 &&
+    getPaymentMethodId(gasto) === CREDIT_METHOD_ID &&
+    !tarjetasActivas.includes(gasto.card_brand ?? "");
   const [categorias, setCategorias] = useState<Category[]>([]);
   const [showMonthPicker, setShowMonthPicker] = useState(false);
 
@@ -213,7 +230,8 @@ export default function ReportesScreen() {
         (categoriasFiltroIds.length === 0 ||
           categoriasFiltroIds.includes(gasto.category_id)) &&
         (mediosFiltroIds.length === 0 ||
-          mediosFiltroIds.includes(getPaymentMethodId(gasto))),
+          mediosFiltroIds.includes(getPaymentMethodId(gasto))) &&
+        !excluyePorTarjeta(gasto),
     );
 
     gastosParaGrafico.forEach((gasto) => {
@@ -252,13 +270,8 @@ export default function ReportesScreen() {
     ) {
       return false;
     }
-    if (!searchQuery) return true;
-    const query = searchQuery.toLowerCase();
-    return (
-      gasto.description.toLowerCase().includes(query) ||
-      (gasto.categories?.name || "").toLowerCase().includes(query) ||
-      String(gasto.amount).includes(query)
-    );
+    if (excluyePorTarjeta(gasto)) return false;
+    return matchesSearch(gasto, searchQuery);
   });
 
   // Resumen de tarjetas de crédito: toma el mes seleccionado como "mes actual".
@@ -271,12 +284,14 @@ export default function ReportesScreen() {
   const hayFiltros =
     searchQuery.trim() !== "" ||
     categoriasFiltroIds.length > 0 ||
-    mediosFiltroIds.length > 0;
+    mediosFiltroIds.length > 0 ||
+    tarjetasActivas.length > 0;
 
   const limpiarFiltros = () => {
     setSearchQuery("");
     setCategoriasFiltroIds([]);
     setMediosFiltroIds([]);
+    setTarjetasFiltro([]);
   };
 
   // Cantidad de gastos del mes por categoría (se muestra en el desplegable).
@@ -285,6 +300,20 @@ export default function ReportesScreen() {
     conteoPorCategoria[gasto.category_id] =
       (conteoPorCategoria[gasto.category_id] || 0) + 1;
   });
+
+  // Cantidad de gastos de crédito del mes por tipo de tarjeta.
+  const conteoPorTarjeta: Record<string, number> = {};
+  gastosDelMesSeleccionado.forEach((gasto) => {
+    if (getPaymentMethodId(gasto) === CREDIT_METHOD_ID && gasto.card_brand) {
+      conteoPorTarjeta[gasto.card_brand] =
+        (conteoPorTarjeta[gasto.card_brand] || 0) + 1;
+    }
+  });
+  const tarjetaOpciones = tiposTarjeta.map((nombre) => ({
+    id: nombre,
+    name: nombre,
+    icon: "💳",
+  }));
 
   // Cantidad de gastos del mes por medio de pago.
   const conteoPorMedio: Record<string, number> = {};
@@ -434,6 +463,17 @@ export default function ReportesScreen() {
           label="Medios de pago"
           searchable={false}
         />
+        {mediosFiltroIds.includes(CREDIT_METHOD_ID) ? (
+          <CategoryFilter
+            categorias={tarjetaOpciones}
+            counts={conteoPorTarjeta}
+            selectedIds={tarjetasFiltro}
+            onChange={setTarjetasFiltro}
+            wide={isDesktopLayout}
+            label="Tipo de tarjeta"
+            searchable={false}
+          />
+        ) : null}
         {hayFiltros ? (
           <TouchableOpacity
             style={styles.clearFiltersBtn}
@@ -460,6 +500,14 @@ export default function ReportesScreen() {
         }
         style={styles.chipsWrap}
       />
+      <CategoryChips
+        categorias={tarjetaOpciones}
+        selectedIds={tarjetasActivas}
+        onRemove={(id) =>
+          setTarjetasFiltro((prev) => prev.filter((item) => item !== id))
+        }
+        style={styles.chipsWrap}
+      />
     </View>
   );
 
@@ -467,6 +515,10 @@ export default function ReportesScreen() {
     <CreditCardSummary
       statements={estadosTarjeta}
       baseMonthKey={mesSeleccionado}
+      transactions={listaGastos}
+      brandNames={tiposTarjeta}
+      isPaid={resumenPago}
+      onTogglePaid={pagosDisponibles ? marcarResumenPago : undefined}
     />
   );
 

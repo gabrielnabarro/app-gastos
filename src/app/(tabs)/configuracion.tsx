@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
 import { router } from "expo-router";
 import { useCallback, useState } from "react";
-import { useFocusEffect } from "@react-navigation/native";
 import {
   ActivityIndicator,
   FlatList,
@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../../supabase";
+import CardTypesSection from "../../components/CardTypesSection";
 import ModalCategoria, {
   CategoryFormValue,
 } from "../../components/ModalCategoria";
@@ -50,8 +51,9 @@ export default function ConfiguracionScreen() {
   const [categoryModalVisible, setCategoryModalVisible] = useState(false);
   const [categoryEditing, setCategoryEditing] =
     useState<CategoryFormValue | null>(null);
-  const [categoryToDelete, setCategoryToDelete] =
-    useState<Category | null>(null);
+  const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(
+    null,
+  );
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
 
   const cargarConfiguracion = useCallback(async () => {
@@ -69,9 +71,7 @@ export default function ConfiguracionScreen() {
           user.email?.split("@")[0] ||
           "Usuario",
       );
-      setAccountAvatarUrl(
-        metadata.avatar_url || metadata.picture || "",
-      );
+      setAccountAvatarUrl(metadata.avatar_url || metadata.picture || "");
       setAccountEmail(user.email || "");
       setAccountCreatedAt(
         user.created_at
@@ -164,7 +164,9 @@ export default function ConfiguracionScreen() {
       if (!user) return;
 
       if (value.id) {
-        const existing = categories.find((category) => category.id === value.id);
+        const existing = categories.find(
+          (category) => category.id === value.id,
+        );
         const isGlobal = !existing?.user_id;
 
         if (isGlobal) {
@@ -275,9 +277,7 @@ export default function ConfiguracionScreen() {
       } else {
         const { error } = await supabase
           .from("hidden_categories")
-          .insert([
-            { user_id: user.id, category_id: categoryToDelete.id },
-          ]);
+          .insert([{ user_id: user.id, category_id: categoryToDelete.id }]);
         if (error?.code !== "23505" && error) throw error;
       }
 
@@ -327,6 +327,7 @@ export default function ConfiguracionScreen() {
                 <Text style={styles.accountValue}>{accountCreatedAt}</Text>
               </View>
             </View>
+            <CardTypesSection />
             <TouchableOpacity
               style={styles.logoutButton}
               onPress={cerrarSesion}
@@ -353,33 +354,33 @@ export default function ConfiguracionScreen() {
               showsVerticalScrollIndicator
               contentContainerStyle={styles.desktopCategoryList}
               renderItem={({ item }) => (
-          <View style={styles.categoryRow}>
-            <View style={styles.categoryInfo}>
-              <Text style={styles.categoryIcon}>{item.icon || "📝"}</Text>
-              <View>
-                <Text style={styles.categoryName}>{item.name}</Text>
-                <Text style={styles.categoryType}>
-                  {item.user_id ? "Personal" : "General"}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.categoryActions}>
-              <TouchableOpacity
-                style={styles.iconButton}
-                onPress={() => abrirEditarCategoria(item)}
-                accessibilityLabel={`Editar categoría ${item.name}`}
-              >
-                <Ionicons name="pencil" size={17} color="#3B82F6" />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.iconButton, styles.deleteButton]}
-                onPress={() => confirmarEliminarCategoria(item)}
-                accessibilityLabel={`Eliminar categoría ${item.name}`}
-              >
-                <Ionicons name="trash" size={17} color="#EF4444" />
-              </TouchableOpacity>
-            </View>
-          </View>
+                <View style={styles.categoryRow}>
+                  <View style={styles.categoryInfo}>
+                    <Text style={styles.categoryIcon}>{item.icon || "📝"}</Text>
+                    <View>
+                      <Text style={styles.categoryName}>{item.name}</Text>
+                      <Text style={styles.categoryType}>
+                        {item.user_id ? "Personal" : "General"}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.categoryActions}>
+                    <TouchableOpacity
+                      style={styles.iconButton}
+                      onPress={() => abrirEditarCategoria(item)}
+                      accessibilityLabel={`Editar categoría ${item.name}`}
+                    >
+                      <Ionicons name="pencil" size={17} color="#3B82F6" />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.iconButton, styles.deleteButton]}
+                      onPress={() => confirmarEliminarCategoria(item)}
+                      accessibilityLabel={`Eliminar categoría ${item.name}`}
+                    >
+                      <Ionicons name="trash" size={17} color="#EF4444" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
               )}
             />
           </View>
@@ -414,6 +415,7 @@ export default function ConfiguracionScreen() {
                   <Text style={styles.accountValue}>{accountCreatedAt}</Text>
                 </View>
               </View>
+              <CardTypesSection />
               <View style={styles.sectionHeader}>
                 <Text style={styles.sectionTitle}>Categorías</Text>
                 <TouchableOpacity

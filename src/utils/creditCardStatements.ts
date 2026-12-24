@@ -52,6 +52,12 @@ export interface CreditStatements {
   totalProximoMes: number;
 }
 
+/** Tarjeta a la que pertenece una compra ("Otras tarjetas" si el tipo ya no existe). */
+export const getBrandBucket = (tx: CreditTx, brandNames: string[]) =>
+  tx.card_brand && brandNames.includes(tx.card_brand)
+    ? tx.card_brand
+    : OTHER_BRANDS_LABEL;
+
 const emptyStatement = (brand: string): BrandStatement => ({
   brand,
   pagaEsteMes: 0,
@@ -89,10 +95,7 @@ export function buildCreditStatements(
 
   txs.forEach((tx) => {
     if (getPaymentMethodId(tx) !== CREDIT_METHOD_ID) return;
-    const brand =
-      tx.card_brand && brandNames.includes(tx.card_brand)
-        ? tx.card_brand
-        : OTHER_BRANDS_LABEL;
+    const brand = getBrandBucket(tx, brandNames);
     const estado = porMarca[brand];
     const cuota = getInstallmentAmount(tx);
     const primera = getFirstDueMonth(tx);
@@ -136,4 +139,52 @@ export function buildCreditStatements(
     totalEsteMes: brands.reduce((acc, b) => acc + b.pagaEsteMes, 0),
     totalProximoMes: brands.reduce((acc, b) => acc + b.proximoMes, 0),
   };
+}
+
+export interface CreditEntryTx extends CreditTx {
+  id: string;
+  description: string;
+}
+
+export interface StatementEntry {
+  id: string;
+  description: string;
+  /** Fecha de la compra (YYYY-MM-DD). */
+  date: string;
+  installment: number;
+  installments: number;
+  /** Importe de esta cuota. */
+  amount: number;
+  /** Importe total de la compra. */
+  total: number;
+}
+
+/** Lista de pagos (compras y cuotas) que componen el resumen de una tarjeta en un mes. */
+export function getStatementEntries(
+  txs: CreditEntryTx[],
+  brand: string,
+  monthKey: string,
+  brandNames: string[] = CREDIT_CARD_BRANDS,
+): StatementEntry[] {
+  const entries: StatementEntry[] = [];
+  txs.forEach((tx) => {
+    if (getPaymentMethodId(tx) !== CREDIT_METHOD_ID) return;
+    if (getBrandBucket(tx, brandNames) !== brand) return;
+    const cuotas = getInstallmentCount(tx);
+    const primera = getFirstDueMonth(tx);
+    for (let i = 0; i < cuotas; i += 1) {
+      if (addMonthsToKey(primera, i) === monthKey) {
+        entries.push({
+          id: tx.id,
+          description: tx.description,
+          date: tx.date,
+          installment: i + 1,
+          installments: cuotas,
+          amount: getInstallmentAmount(tx),
+          total: Number(tx.amount),
+        });
+      }
+    }
+  });
+  return entries.sort((a, b) => b.date.localeCompare(a.date));
 }

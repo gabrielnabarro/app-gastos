@@ -128,6 +128,12 @@ export function useCardTypes() {
         .eq("user_id", user.id)
         .eq("card_brand", actual.name);
       if (gastosError) throw gastosError;
+      // Mantiene los pagos de resúmenes ya marcados (si la tabla existe).
+      await supabase
+        .from("card_statement_payments")
+        .update({ card_type: limpio })
+        .eq("user_id", user.id)
+        .eq("card_type", actual.name);
     }
     setItems((prev) =>
       prev.map((item) => (item.id === id ? { ...item, name: limpio } : item)),

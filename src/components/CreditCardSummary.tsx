@@ -1,16 +1,27 @@
 // src/components/CreditCardSummary.tsx
-import { StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useState } from "react";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { showAlert } from "../hooks/useVoiceExpense";
 import {
   addMonthsToKey,
+  CreditEntryTx,
   CreditStatements,
 } from "../utils/creditCardStatements";
 import { getMonthLabel } from "../utils/month";
+import ModalDetalleTarjeta from "./ModalDetalleTarjeta";
 
 interface CreditCardSummaryProps {
   statements: CreditStatements;
   /** Mes tomado como "actual" (YYYY-MM). */
   baseMonthKey: string;
   title?: string;
+  /** Compras para poder ver la lista de pagos de cada mes. */
+  transactions: CreditEntryTx[];
+  brandNames: string[];
+  isPaid: (brand: string, month: string) => boolean;
+  /** Si es undefined (falta la migración) no se muestran los botones de pago. */
+  onTogglePaid?: (brand: string, month: string, paid: boolean) => Promise<void>;
 }
 
 const BRAND_COLORS: Record<string, string> = {
@@ -31,102 +42,242 @@ export default function CreditCardSummary({
   statements,
   baseMonthKey,
   title = "Tarjetas de crédito",
+  transactions,
+  brandNames,
+  isPaid,
+  onTogglePaid,
 }: CreditCardSummaryProps) {
+  const [abierto, setAbierto] = useState<boolean | null>(null);
+  const [detalle, setDetalle] = useState<{
+    brand: string;
+    month: string;
+  } | null>(null);
+
   if (!baseMonthKey) return null;
   const proximoKey = addMonthsToKey(baseMonthKey, 1);
 
+  const conPago = statements.brands.filter((brand) => brand.pagaEsteMes > 0);
+  const pendientes = conPago.filter(
+    (brand) => !isPaid(brand.brand, baseMonthKey),
+  ).length;
+  const todoPago = conPago.length > 0 && pendientes === 0;
+  const expandido = abierto ?? pendientes > 0;
+
+  const resumen =
+    conPago.length === 0
+      ? `Nada para pagar en ${monthName(baseMonthKey)}`
+      : `${monthName(baseMonthKey)}: ${money(statements.totalEsteMes)} · ${
+          pendientes === 0
+            ? "todo pago"
+            : `${pendientes} ${pendientes === 1 ? "tarjeta por pagar" : "tarjetas por pagar"}`
+        }`;
+
+  const cambiarPago = async (brand: string, month: string, paid: boolean) => {
+    if (!onTogglePaid) return;
+    try {
+      await onTogglePaid(brand, month, paid);
+    } catch (error: any) {
+      showAlert("No se pudo guardar el pago", error.message);
+    }
+  };
+
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>{title}</Text>
-
-      <View style={styles.totalsRow}>
-        <View style={[styles.totalBox, styles.totalNow]}>
-          <Text style={styles.totalLabel}>
-            Se paga en {monthName(baseMonthKey)}
-          </Text>
-          <Text style={styles.totalValue}>
-            {money(statements.totalEsteMes)}
-          </Text>
+      <TouchableOpacity
+        style={styles.header}
+        onPress={() => setAbierto(!expandido)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: expandido }}
+      >
+        <View style={styles.flex}>
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.meta}>{resumen}</Text>
         </View>
-        <View style={[styles.totalBox, styles.totalNext]}>
-          <Text style={styles.totalLabel}>
-            Se paga en {monthName(proximoKey)}
-          </Text>
-          <Text style={styles.totalValue}>
-            {money(statements.totalProximoMes)}
-          </Text>
-        </View>
-      </View>
+        {todoPago ? (
+          <Ionicons name="checkmark-circle" size={22} color="#4ADE80" />
+        ) : null}
+        <Ionicons
+          name={expandido ? "chevron-up" : "chevron-down"}
+          size={20}
+          color="#94A3B8"
+        />
+      </TouchableOpacity>
 
-      <View style={styles.brandsWrap}>
-        {statements.brands.map((brand, index) => (
-          <View key={brand.brand} style={styles.brandCard}>
-            <View style={styles.brandHeader}>
-              <View
-                style={[
-                  styles.brandDot,
-                  {
-                    backgroundColor:
-                      BRAND_COLORS[brand.brand] ??
-                      (brand.brand === "Otras tarjetas"
-                        ? "#94A3B8"
-                        : EXTRA_COLORS[index % EXTRA_COLORS.length]),
-                  },
-                ]}
-              />
-              <Text style={styles.brandName}>{brand.brand}</Text>
-            </View>
-
-            <View style={styles.line}>
-              <Text style={styles.lineLabel}>
+      {expandido ? (
+        <View style={styles.body}>
+          <View style={styles.totalsRow}>
+            <View style={[styles.totalBox, styles.totalNow]}>
+              <Text style={styles.totalLabel}>
                 Se paga en {monthName(baseMonthKey)}
               </Text>
-              <Text style={styles.lineAmount}>{money(brand.pagaEsteMes)}</Text>
-            </View>
-
-            <View style={styles.separator} />
-
-            <View style={styles.line}>
-              <Text style={styles.lineLabelStrong}>
-                En curso · se paga en {monthName(proximoKey)}
-              </Text>
-              <Text style={styles.lineAmountStrong}>
-                {money(brand.proximoMes)}
+              <Text style={styles.totalValue}>
+                {money(statements.totalEsteMes)}
               </Text>
             </View>
-            <View style={styles.line}>
-              <Text style={styles.subLabel}>Compras de este mes</Text>
-              <Text style={styles.subAmount}>
-                {money(brand.proximoComprasDelMes)}
+            <View style={[styles.totalBox, styles.totalNext]}>
+              <Text style={styles.totalLabel}>
+                Se paga en {monthName(proximoKey)}
+              </Text>
+              <Text style={styles.totalValue}>
+                {money(statements.totalProximoMes)}
               </Text>
             </View>
-            <View style={styles.line}>
-              <Text style={styles.subLabel}>Cuotas de compras anteriores</Text>
-              <Text style={styles.subAmount}>
-                {money(brand.proximoCuotasAnteriores)}
-              </Text>
-            </View>
-
-            {brand.posteriores.length > 0 ? (
-              <>
-                <View style={styles.separator} />
-                <Text style={styles.laterTitle}>Meses posteriores</Text>
-                {brand.posteriores.map((item) => (
-                  <View key={item.month} style={styles.line}>
-                    <Text style={styles.subLabel}>{monthName(item.month)}</Text>
-                    <Text style={styles.subAmount}>{money(item.amount)}</Text>
-                  </View>
-                ))}
-              </>
-            ) : null}
           </View>
-        ))}
-      </View>
+
+          <View style={styles.brandsWrap}>
+            {statements.brands.map((brand, index) => {
+              const pago = isPaid(brand.brand, baseMonthKey);
+              return (
+                <View key={brand.brand} style={styles.brandCard}>
+                  <View style={styles.brandHeader}>
+                    <View
+                      style={[
+                        styles.brandDot,
+                        {
+                          backgroundColor:
+                            BRAND_COLORS[brand.brand] ??
+                            (brand.brand === "Otras tarjetas"
+                              ? "#94A3B8"
+                              : EXTRA_COLORS[index % EXTRA_COLORS.length]),
+                        },
+                      ]}
+                    />
+                    <Text style={[styles.brandName, styles.flex]}>
+                      {brand.brand}
+                    </Text>
+                    {onTogglePaid && brand.pagaEsteMes > 0 ? (
+                      <TouchableOpacity
+                        style={[styles.paidBtn, pago && styles.paidBtnOn]}
+                        onPress={() =>
+                          cambiarPago(brand.brand, baseMonthKey, !pago)
+                        }
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: pago }}
+                        accessibilityLabel={`Pagué ${brand.brand} de ${monthName(baseMonthKey)}`}
+                      >
+                        {pago ? (
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={16}
+                            color="#4ADE80"
+                          />
+                        ) : null}
+                        <Text
+                          style={[styles.paidText, pago && styles.paidTextOn]}
+                        >
+                          {pago ? "Pago" : "Ya pagué"}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+
+                  <View style={styles.line}>
+                    <Text style={styles.lineLabel}>
+                      Se paga en {monthName(baseMonthKey)}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.lineAmount,
+                        pago && brand.pagaEsteMes > 0 && styles.amountPaid,
+                      ]}
+                    >
+                      {money(brand.pagaEsteMes)}
+                    </Text>
+                  </View>
+
+                  <View style={styles.separator} />
+
+                  <TouchableOpacity
+                    style={styles.line}
+                    onPress={() =>
+                      setDetalle({ brand: brand.brand, month: proximoKey })
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ver pagos de ${brand.brand} en ${monthName(proximoKey)}`}
+                  >
+                    <Text style={styles.lineLabelStrong}>
+                      En curso · se paga en {monthName(proximoKey)}
+                    </Text>
+                    <Text style={styles.lineAmountStrong}>
+                      {money(brand.proximoMes)}
+                    </Text>
+                  </TouchableOpacity>
+                  <View style={styles.line}>
+                    <Text style={styles.subLabel}>Compras de este mes</Text>
+                    <Text style={styles.subAmount}>
+                      {money(brand.proximoComprasDelMes)}
+                    </Text>
+                  </View>
+                  <View style={styles.line}>
+                    <Text style={styles.subLabel}>
+                      Cuotas de compras anteriores
+                    </Text>
+                    <Text style={styles.subAmount}>
+                      {money(brand.proximoCuotasAnteriores)}
+                    </Text>
+                  </View>
+
+                  {brand.posteriores.length > 0 ? (
+                    <>
+                      <View style={styles.separator} />
+                      <Text style={styles.laterTitle}>Meses posteriores</Text>
+                      {brand.posteriores.map((item) => (
+                        <TouchableOpacity
+                          key={item.month}
+                          style={styles.line}
+                          onPress={() =>
+                            setDetalle({
+                              brand: brand.brand,
+                              month: item.month,
+                            })
+                          }
+                          accessibilityRole="button"
+                          accessibilityLabel={`Ver pagos de ${brand.brand} en ${monthName(item.month)}`}
+                        >
+                          <Text style={styles.subLabel}>
+                            {monthName(item.month)}
+                          </Text>
+                          <Text style={styles.subAmount}>
+                            {money(item.amount)}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </>
+                  ) : null}
+
+                  <TouchableOpacity
+                    style={styles.detailBtn}
+                    onPress={() =>
+                      setDetalle({ brand: brand.brand, month: baseMonthKey })
+                    }
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="list-outline" size={16} color="#7FB0FF" />
+                    <Text style={styles.detailText}>Ver lista de pagos</Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+
+      <ModalDetalleTarjeta
+        visible={!!detalle}
+        onClose={() => setDetalle(null)}
+        brand={detalle?.brand ?? ""}
+        initialMonthKey={detalle?.month ?? baseMonthKey}
+        transactions={transactions}
+        brandNames={brandNames}
+        isPaid={isPaid}
+        onTogglePaid={onTogglePaid ? cambiarPago : undefined}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   card: {
     backgroundColor: "#1E293B",
     borderRadius: 20,
@@ -135,19 +286,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#334155",
   },
-  title: {
-    color: "#F8FAFC",
-    fontSize: 18,
-    fontWeight: "700",
-    marginBottom: 12,
-  },
+  header: { flexDirection: "row", alignItems: "center", gap: 12 },
+  title: { color: "#F8FAFC", fontSize: 18, fontWeight: "700" },
+  meta: { color: "#94A3B8", fontSize: 13, marginTop: 2 },
+  body: { marginTop: 14 },
   totalsRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  totalBox: {
-    flex: 1,
-    minWidth: 150,
-    borderRadius: 14,
-    padding: 12,
-  },
+  totalBox: { flex: 1, minWidth: 150, borderRadius: 14, padding: 12 },
   totalNow: {
     backgroundColor: "#7F1D1D33",
     borderWidth: 1,
@@ -186,6 +330,19 @@ const styles = StyleSheet.create({
   },
   brandDot: { width: 10, height: 10, borderRadius: 5 },
   brandName: { color: "#F8FAFC", fontSize: 16, fontWeight: "700" },
+  paidBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#475569",
+  },
+  paidBtnOn: { backgroundColor: "#14532D55", borderColor: "#4ADE80" },
+  paidText: { color: "#CBD5E1", fontSize: 12, fontWeight: "700" },
+  paidTextOn: { color: "#4ADE80" },
   line: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -195,6 +352,7 @@ const styles = StyleSheet.create({
   },
   lineLabel: { color: "#CBD5E1", fontSize: 14, flex: 1 },
   lineAmount: { color: "#F8FAFC", fontSize: 15, fontWeight: "700" },
+  amountPaid: { color: "#4ADE80", textDecorationLine: "line-through" },
   lineLabelStrong: {
     color: "#BFD8FF",
     fontSize: 14,
@@ -211,4 +369,15 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginBottom: 2,
   },
+  detailBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: "#334155",
+  },
+  detailText: { color: "#7FB0FF", fontSize: 13, fontWeight: "600" },
 });
