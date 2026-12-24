@@ -1,12 +1,26 @@
 import { ScrollViewStyleReset } from "expo-router/html";
 import type { PropsWithChildren } from "react";
 
-// Fondo del color de la app para que no se vean bordes blancos o negros alrededor.
+// Fondo del color de la app y pantalla completa, sin franjas alrededor.
 const globalCss = `
-html, body { background-color: #0F172A; overscroll-behavior: none; }
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background-color: #0F172A;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-/* dvh = alto visible real en celulares (la barra de Safari sube y baja) */
-#root { height: 100dvh; }
+/* La app ocupa toda la pantalla (también bajo el indicador de inicio del iPhone). */
+#root {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: auto;
+}
 `;
 
 export default function Root({ children }: PropsWithChildren) {
