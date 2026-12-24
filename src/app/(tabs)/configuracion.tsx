@@ -503,19 +503,19 @@ const styles = StyleSheet.create({
   desktopLayout: {
     flex: 1,
     width: "100%",
-    maxWidth: 1180,
+    maxWidth: 980,
     alignSelf: "center",
     flexDirection: "row",
-    gap: 24,
-    padding: 24,
+    gap: 16,
+    padding: 16,
   },
   desktopProfile: {
     flex: 0.75,
-    minWidth: 300,
+    minWidth: 280,
   },
   desktopCategories: {
     flex: 1.25,
-    minWidth: 420,
+    minWidth: 360,
   },
   desktopCategoryList: {
     paddingBottom: 40,

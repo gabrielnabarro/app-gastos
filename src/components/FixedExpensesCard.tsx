@@ -25,7 +25,7 @@ interface FixedExpensesCardProps {
   selectedMonthKey: string;
   onSelectMonth: (key: string) => void;
   onLoad: (id: string) => void;
-  onEditLoaded: (transactionId: string) => void;
+  onOpenDetail: (transactionId: string) => void;
   onTogglePaid: (transactionId: string, paid: boolean) => void;
   onManage: () => void;
 }
@@ -39,7 +39,7 @@ export default function FixedExpensesCard({
   selectedMonthKey,
   onSelectMonth,
   onLoad,
-  onEditLoaded,
+  onOpenDetail,
   onTogglePaid,
   onManage,
 }: FixedExpensesCardProps) {
@@ -128,20 +128,34 @@ export default function FixedExpensesCard({
             const cargado = item.loadedAmount !== null;
             return (
               <View key={item.id} style={styles.row}>
-                <View style={styles.flex}>
+                <TouchableOpacity
+                  style={styles.flex}
+                  onPress={() =>
+                    item.transactionId
+                      ? onOpenDetail(item.transactionId)
+                      : undefined
+                  }
+                  disabled={!item.transactionId}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    item.transactionId
+                      ? `Ver detalle de ${item.description}`
+                      : undefined
+                  }
+                >
                   <Text style={styles.rowTitle} numberOfLines={1}>
                     {item.description}
                   </Text>
                   <Text style={styles.meta} numberOfLines={1}>
                     {item.categoryLabel}
                   </Text>
-                </View>
+                </TouchableOpacity>
                 {cargado ? (
                   <View style={styles.loadedBox}>
                     <TouchableOpacity
                       onPress={() =>
                         item.transactionId
-                          ? onEditLoaded(item.transactionId)
+                          ? onOpenDetail(item.transactionId)
                           : undefined
                       }
                       accessibilityRole="button"

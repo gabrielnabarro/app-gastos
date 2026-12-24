@@ -1,5 +1,6 @@
 // src/app/(tabs)/reportes.tsx
 import { useFocusEffect } from "@react-navigation/native";
+import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
@@ -53,6 +54,7 @@ interface Transaction {
   installments?: number | null;
   card_brand: string | null;
   payment_due_month: string | null;
+  fixed_expense_id?: string | null;
   is_paid?: boolean | null;
   categories: { name: string; icon: string };
 }
@@ -137,6 +139,7 @@ export default function ReportesScreen() {
   const [estadoPagoFiltro, setEstadoPagoFiltro] = useState<
     "todos" | "pagos" | "pendientes"
   >("todos");
+  const [filtrosMovilAbiertos, setFiltrosMovilAbiertos] = useState(true);
   // El subfiltro de tipo de tarjeta solo aplica si se filtra por Tarjeta Crédito.
   const tarjetasActivas = mediosFiltroIds.includes(CREDIT_METHOD_ID)
     ? tarjetasFiltro
@@ -410,16 +413,10 @@ export default function ReportesScreen() {
   const renderGastoDetalle = ({ item }: { item: Transaction }) => {
     const catName = item.categories?.name || "Desconocido";
     const medioNombre = getPaymentMethodName(getPaymentMethodId(item));
-    const fechaSplit = item.date.split("-");
-    const fechaLocal = new Date(
-      Number(fechaSplit[0]),
-      Number(fechaSplit[1]) - 1,
-      Number(fechaSplit[2]),
-    );
-    const fechaFormat = fechaLocal.toLocaleDateString("es-AR", {
-      day: "2-digit",
-      month: "short",
-    });
+    const mesGasto = getMonthLabel(item.date.slice(0, 7)).split(" de ")[0];
+    const mesPago = item.payment_due_month
+      ? getMonthLabel(item.payment_due_month).split(" de ")[0]
+      : "";
 
     return (
       <TouchableOpacity
@@ -432,7 +429,15 @@ export default function ReportesScreen() {
             <Text style={styles.detailCardTitle}>{item.description}</Text>
             <Text style={styles.cardSubtitle}>
               {catName}
-              {medioNombre ? ` · ${medioNombre}` : ""} • {fechaFormat}
+              {medioNombre ? ` · ${medioNombre}` : ""}
+              {item.card_brand ? ` · ${item.card_brand}` : ""}
+              {` · Gasto de ${mesGasto}`}
+              {mesPago ? ` · Pago: ${mesPago}` : ""}
+              {item.fixed_expense_id
+                ? item.is_paid === false
+                  ? " · Pendiente de pago"
+                  : " · Pagado"
+                : ""}
             </Text>
           </View>
         </View>
@@ -678,12 +683,6 @@ export default function ReportesScreen() {
         </ScrollView>
       ) : (
         <View style={styles.desktopPage}>
-          <View style={styles.headerBlock}>
-            <View style={styles.headerRow}>
-              <Text style={styles.headerTitle}>Reportes</Text>
-            </View>
-            {filtrosCard}
-          </View>
           <FlatList
             data={gastosFiltrados}
             keyExtractor={(item) => item.id}
@@ -691,6 +690,45 @@ export default function ReportesScreen() {
             contentContainerStyle={styles.scrollPadding}
             ListHeaderComponent={
               <>
+                <View style={styles.headerRow}>
+                  <Text style={styles.headerTitle}>Reportes</Text>
+                </View>
+                <View style={styles.mobileFilterToggleRow}>
+                  <View>
+                    <Text style={styles.mobileFilterTitle}>
+                      Calendario y búsqueda
+                    </Text>
+                    <Text style={styles.mobileFilterSubtitle}>
+                      {getMonthLabel(mesSeleccionado)}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.mobileFilterToggle}
+                    onPress={() =>
+                      setFiltrosMovilAbiertos((abierto) => !abierto)
+                    }
+                    accessibilityRole="button"
+                    accessibilityState={{
+                      expanded: filtrosMovilAbiertos,
+                    }}
+                    accessibilityLabel={
+                      filtrosMovilAbiertos
+                        ? "Cerrar calendario y búsqueda"
+                        : "Abrir calendario y búsqueda"
+                    }
+                  >
+                    <Ionicons
+                      name={
+                        filtrosMovilAbiertos
+                          ? "chevron-up"
+                          : "chevron-down"
+                      }
+                      size={22}
+                      color="#F8FAFC"
+                    />
+                  </TouchableOpacity>
+                </View>
+                {filtrosMovilAbiertos ? filtrosCard : null}
                 {graficoCard}
                 {resumenTarjetas}
                 {statsCards}
@@ -883,6 +921,35 @@ export default function ReportesScreen() {
                         </Text>
                       </View>
                     )}
+                    {modalConfig.gasto.installments &&
+                    modalConfig.gasto.installments > 1 ? (
+                      <View style={styles.detailRow}>
+                        <Text style={styles.detailLabel}>Cuotas:</Text>
+                        <Text style={styles.detailValue}>
+                          {modalConfig.gasto.installments}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {modalConfig.gasto.fixed_expense_id ? (
+                      <View style={styles.detailRow}>
+                        <Text style={styles.detailLabel}>Gasto fijo:</Text>
+                        <Text
+                          style={[
+                            styles.detailValue,
+                            {
+                              color:
+                                modalConfig.gasto.is_paid === false
+                                  ? "#F87171"
+                                  : "#4ADE80",
+                            },
+                          ]}
+                        >
+                          {modalConfig.gasto.is_paid === false
+                            ? "Pendiente de pago"
+                            : "Pagado"}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                 </>
               )}
@@ -922,24 +989,24 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: WideContentMaxWidth,
     alignSelf: "center",
-    paddingHorizontal: 24,
+    paddingHorizontal: 16,
   },
   desktopLayout: {
     width: "100%",
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: 24,
+    gap: 16,
   },
   desktopLeft: {
     flex: 1.2,
-    minWidth: 420,
+    minWidth: 360,
   },
   desktopRight: {
     flex: 0.8,
-    minWidth: 320,
+    minWidth: 280,
   },
   scrollPadding: {
-    padding: 20,
+    padding: 16,
     paddingBottom: 40,
     width: "100%",
     maxWidth: DesktopMaxWidth,
@@ -949,14 +1016,46 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 24,
+    marginBottom: 12,
   },
-  headerTitle: { fontSize: 28, fontWeight: "bold", color: "#F8FAFC" },
+  headerTitle: { fontSize: 25, fontWeight: "800", color: "#F8FAFC" },
+  mobileFilterToggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#172033",
+    borderWidth: 1,
+    borderColor: "#334155",
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 8,
+  },
+  mobileFilterTitle: {
+    color: "#F8FAFC",
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  mobileFilterSubtitle: {
+    color: "#94A3B8",
+    fontSize: 12,
+    marginTop: 2,
+  },
+  mobileFilterToggle: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "#0F172A",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   monthFilterCard: {
-    backgroundColor: "#1E293B",
-    borderRadius: 16,
-    padding: 12,
-    marginBottom: 16,
+    backgroundColor: "#172033",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#334155",
+    padding: 10,
+    marginBottom: 12,
   },
   monthFilterRow: {
     flexDirection: "row",

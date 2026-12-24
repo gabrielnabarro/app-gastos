@@ -23,9 +23,9 @@ export default function TabsLayout() {
           borderTopColor: Palette.border,
           borderTopWidth: 1,
 
-          height: isWeb ? 72 : 64,
-          paddingTop: 8,
-          paddingBottom: isWeb ? 12 : 6,
+          height: isWeb ? 64 : 56,
+          paddingTop: 5,
+          paddingBottom: isWeb ? 8 : 4,
 
           elevation: 0,
           shadowOpacity: 0,
@@ -58,7 +58,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? "wallet" : "wallet-outline"}
-              size={22}
+              size={20}
               color={color}
             />
           ),
@@ -72,7 +72,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? "pie-chart" : "pie-chart-outline"}
-              size={22}
+              size={20}
               color={color}
             />
           ),
@@ -86,7 +86,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? "settings" : "settings-outline"}
-              size={22}
+              size={20}
               color={color}
             />
           ),

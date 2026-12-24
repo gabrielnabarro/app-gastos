@@ -100,29 +100,6 @@ const COLORS = [
   "#F97316", // naranja
   "#D946EF", // fucsia
 ];
-const NOMBRES_DIAS = [
-  "Domingo",
-  "Lunes",
-  "Martes",
-  "Miércoles",
-  "Jueves",
-  "Viernes",
-  "Sábado",
-];
-const NOMBRES_MESES = [
-  "ene",
-  "feb",
-  "mar",
-  "abr",
-  "may",
-  "jun",
-  "jul",
-  "ago",
-  "sep",
-  "oct",
-  "nov",
-  "dic",
-];
 
 const toLocalISODate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -615,6 +592,9 @@ export default function GastosScreen() {
 
   const editarGasto = () => {
     if (!gastoSeleccionado) return;
+    const fijoSeleccionado = fixedExpenses.find(
+      (item) => item.id === gastoSeleccionado.fixed_expense_id,
+    );
     setEditingExpenseId(gastoSeleccionado.id);
     setDescription(gastoSeleccionado.description);
     setAmount(String(gastoSeleccionado.amount));
@@ -627,7 +607,7 @@ export default function GastosScreen() {
     );
     setPaymentMethod(getPaymentMethodId(gastoSeleccionado));
     setInstallments(Number(gastoSeleccionado.installments) || 1);
-    setFixedExpenseSeleccionado(null);
+    setFixedExpenseSeleccionado(fijoSeleccionado ?? null);
     setCardBrand(gastoSeleccionado.card_brand || "");
     setPaymentDueMonth(gastoSeleccionado.payment_due_month || "");
     setModalDetalleVisible(false);
@@ -777,26 +757,11 @@ export default function GastosScreen() {
     setModalNuevoVisible(true);
   };
 
-  const editarGastoFijoCargado = (transactionId: string) => {
+  const abrirDetalleGastoFijo = (transactionId: string) => {
     const gasto = [...listaGastos, ...gastosFuturos, ...historial].find(
       (item) => item.id === transactionId,
     );
-    if (!gasto) return;
-
-    const fijo = fixedExpenses.find(
-      (item) => item.id === gasto.fixed_expense_id,
-    );
-    setEditingExpenseId(gasto.id);
-    setFixedExpenseSeleccionado(fijo ?? null);
-    setDescription(gasto.description);
-    setAmount(String(gasto.amount));
-    setDate(new Date(`${gasto.date}T00:00:00`));
-    setSelectedCategoryId(gasto.category_id || fijo?.category_id || "");
-    setPaymentMethod(getPaymentMethodId(gasto));
-    setInstallments(Number(gasto.installments) || 1);
-    setCardBrand(gasto.card_brand || "");
-    setPaymentDueMonth(gasto.payment_due_month || "");
-    setModalNuevoVisible(true);
+    if (gasto) abrirDetalleGasto(gasto);
   };
 
   const agregarGastoFijo = async (
@@ -900,17 +865,10 @@ export default function GastosScreen() {
     const cardColor = obtenerColorCategoria(catName);
     const medioNombre = getPaymentMethodName(getPaymentMethodId(item));
 
-    const fechaSplit = item.date.split("-");
-    const fechaLocal = new Date(
-      Number(fechaSplit[0]),
-      Number(fechaSplit[1]) - 1,
-      Number(fechaSplit[2]),
-    );
-    const nombreDia = NOMBRES_DIAS[fechaLocal.getDay()];
-    const diaNum = String(fechaLocal.getDate()).padStart(2, "0");
-    const mesNombre = NOMBRES_MESES[fechaLocal.getMonth()];
-    const anio = fechaLocal.getFullYear();
-    const fechaFormat = `${nombreDia} ${diaNum}-${mesNombre} ${anio}`;
+    const mesGasto = getMonthLabel(item.date.slice(0, 7)).split(" de ")[0];
+    const mesPago = item.payment_due_month
+      ? getMonthLabel(item.payment_due_month).split(" de ")[0]
+      : "";
 
     return (
       <TouchableOpacity
@@ -928,8 +886,15 @@ export default function GastosScreen() {
             <Text style={styles.cardSubtitle}>
               {item.categories?.icon ? `${item.categories.icon} ` : ""}
               {catName}
-              {medioNombre ? ` · ${medioNombre}` : ""} • {fechaFormat}
-              {item.is_paid === false ? " · Pendiente de pago" : ""}
+              {medioNombre ? ` · ${medioNombre}` : ""}
+              {item.card_brand ? ` · ${item.card_brand}` : ""}
+              {` · Gasto de ${mesGasto}`}
+              {mesPago ? ` · Pago: ${mesPago}` : ""}
+              {item.fixed_expense_id
+                ? item.is_paid === false
+                  ? " · Pendiente de pago"
+                  : " · Pagado"
+                : ""}
             </Text>
           </View>
         </View>
@@ -966,7 +931,7 @@ export default function GastosScreen() {
       onSelectMonth={setFixedMonthKey}
       onTogglePaid={togglePagado}
       onLoad={cargarGastoFijo}
-      onEditLoaded={editarGastoFijoCargado}
+      onOpenDetail={abrirDetalleGastoFijo}
       onManage={() => setModalFijosVisible(true)}
     />
   );
@@ -1494,19 +1459,19 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: 24,
-    paddingHorizontal: 24,
-    paddingTop: 20,
+    gap: 16,
+    paddingHorizontal: 16,
+    paddingTop: 16,
   },
 
   desktopLeft: {
     flex: 1.2,
-    minWidth: 420,
+    minWidth: 360,
     flexDirection: "column",
   },
   desktopRight: {
     flex: 0.8,
-    minWidth: 320,
+    minWidth: 280,
   },
 
   desktopScroll: {

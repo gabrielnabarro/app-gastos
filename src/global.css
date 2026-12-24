@@ -12,5 +12,8 @@
 html,
 body,
 #root {
-  background-color: #0f172a;
+  min-height: 100%;
+  background:
+    radial-gradient(circle at 50% -20%, rgba(79, 140, 255, 0.14), transparent 36rem),
+    linear-gradient(180deg, #0b1120 0%, #0f172a 100%);
 }

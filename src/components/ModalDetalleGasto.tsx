@@ -7,6 +7,8 @@ import {
   View,
 } from "react-native";
 import { ModalMaxWidth } from "../constants/theme";
+import { getPaymentMethodId, getPaymentMethodName } from "../constants/paymentMethods";
+import { getMonthLabel } from "../utils/month";
 
 export interface Transaction {
   id: string;
@@ -16,6 +18,12 @@ export interface Transaction {
   created_at: string;
   category_id: string | null;
   payment_method_id: string | null;
+  payment_method?: string | null;
+  installments?: number | null;
+  card_brand?: string | null;
+  payment_due_month?: string | null;
+  is_paid?: boolean | null;
+  fixed_expense_id?: string | null;
   categories: { name: string; icon: string };
 }
 
@@ -96,6 +104,51 @@ export default function ModalDetalleGasto({
                   {gasto.categories?.name || "Desconocido"}
                 </Text>
               </View>
+              {getPaymentMethodId(gasto) ? (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Medio de pago:</Text>
+                  <Text style={styles.detailValue}>
+                    {getPaymentMethodName(getPaymentMethodId(gasto))}
+                  </Text>
+                </View>
+              ) : null}
+              {gasto.card_brand ? (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Tipo de tarjeta:</Text>
+                  <Text style={styles.detailValue}>{gasto.card_brand}</Text>
+                </View>
+              ) : null}
+              {gasto.payment_due_month ? (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Mes de pago:</Text>
+                  <Text style={styles.detailValue}>
+                    {getMonthLabel(gasto.payment_due_month)}
+                  </Text>
+                </View>
+              ) : null}
+              {gasto.installments && gasto.installments > 1 ? (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Cuotas:</Text>
+                  <Text style={styles.detailValue}>
+                    {gasto.installments}
+                  </Text>
+                </View>
+              ) : null}
+              {gasto.fixed_expense_id ? (
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Gasto fijo:</Text>
+                  <Text
+                    style={[
+                      styles.detailValue,
+                      {
+                        color: gasto.is_paid === false ? "#F87171" : "#4ADE80",
+                      },
+                    ]}
+                  >
+                    {gasto.is_paid === false ? "Pendiente de pago" : "Pagado"}
+                  </Text>
+                </View>
+              ) : null}
             </View>
 
             <View style={styles.modalButtons}>
