@@ -33,7 +33,12 @@ import {
 } from "../../constants/theme";
 import { useCardPayments } from "../../hooks/useCardPayments";
 import { useCardTypes } from "../../hooks/useCardTypes";
-import { buildCreditStatements } from "../../utils/creditCardStatements";
+import {
+  addMonthsToKey,
+  buildCreditStatements,
+  getFirstDueMonth,
+  getInstallmentCount,
+} from "../../utils/creditCardStatements";
 import { matchesSearch } from "../../utils/expenseSearch";
 import { getMonthKey, getMonthLabel } from "../../utils/month";
 
@@ -48,6 +53,7 @@ interface Transaction {
   installments?: number | null;
   card_brand: string | null;
   payment_due_month: string | null;
+  is_paid?: boolean | null;
   categories: { name: string; icon: string };
 }
 
@@ -128,6 +134,9 @@ export default function ReportesScreen() {
   const [categoriasFiltroIds, setCategoriasFiltroIds] = useState<string[]>([]);
   const [mediosFiltroIds, setMediosFiltroIds] = useState<string[]>([]);
   const [tarjetasFiltro, setTarjetasFiltro] = useState<string[]>([]);
+  const [estadoPagoFiltro, setEstadoPagoFiltro] = useState<
+    "todos" | "pagos" | "pendientes"
+  >("todos");
   // El subfiltro de tipo de tarjeta solo aplica si se filtra por Tarjeta Crédito.
   const tarjetasActivas = mediosFiltroIds.includes(CREDIT_METHOD_ID)
     ? tarjetasFiltro
@@ -231,7 +240,10 @@ export default function ReportesScreen() {
           categoriasFiltroIds.includes(gasto.category_id)) &&
         (mediosFiltroIds.length === 0 ||
           mediosFiltroIds.includes(getPaymentMethodId(gasto))) &&
-        !excluyePorTarjeta(gasto),
+        !excluyePorTarjeta(gasto) &&
+        (estadoPagoFiltro === "todos" ||
+          (estadoPagoFiltro === "pagos" && gasto.is_paid !== false) ||
+          (estadoPagoFiltro === "pendientes" && gasto.is_paid === false)),
     );
 
     gastosParaGrafico.forEach((gasto) => {
@@ -253,8 +265,22 @@ export default function ReportesScreen() {
   }));
   const hayDatosGrafico = chartData.some((item) => item.value > 0);
 
-  const gastosDelMesSeleccionado = listaGastos.filter((gasto) =>
-    gasto.date.startsWith(mesSeleccionado),
+  const perteneceAlMesSeleccionado = (gasto: Transaction) => {
+    if (getPaymentMethodId(gasto) === CREDIT_METHOD_ID) {
+      const primeraCuota = getFirstDueMonth(gasto);
+      const cuotas = getInstallmentCount(gasto);
+      for (let index = 0; index < cuotas; index += 1) {
+        if (addMonthsToKey(primeraCuota, index) === mesSeleccionado) {
+          return true;
+        }
+      }
+      return false;
+    }
+    return gasto.date.startsWith(mesSeleccionado);
+  };
+
+  const gastosDelMesSeleccionado = listaGastos.filter(
+    perteneceAlMesSeleccionado,
   );
 
   const gastosFiltrados = gastosDelMesSeleccionado.filter((gasto) => {
@@ -271,6 +297,16 @@ export default function ReportesScreen() {
       return false;
     }
     if (excluyePorTarjeta(gasto)) return false;
+    if (estadoPagoFiltro !== "todos") {
+      const esTarjeta =
+        getPaymentMethodId(gasto) === CREDIT_METHOD_ID;
+      const pagado = esTarjeta
+        ? resumenPago(gasto.card_brand || "Otras tarjetas", mesSeleccionado)
+        : gasto.is_paid !== false;
+
+      if (estadoPagoFiltro === "pagos" && !pagado) return false;
+      if (estadoPagoFiltro === "pendientes" && pagado) return false;
+    }
     return matchesSearch(gasto, searchQuery);
   });
 
@@ -285,13 +321,15 @@ export default function ReportesScreen() {
     searchQuery.trim() !== "" ||
     categoriasFiltroIds.length > 0 ||
     mediosFiltroIds.length > 0 ||
-    tarjetasActivas.length > 0;
+    tarjetasActivas.length > 0 ||
+    estadoPagoFiltro !== "todos";
 
   const limpiarFiltros = () => {
     setSearchQuery("");
     setCategoriasFiltroIds([]);
     setMediosFiltroIds([]);
     setTarjetasFiltro([]);
+    setEstadoPagoFiltro("todos");
   };
 
   // Cantidad de gastos del mes por categoría (se muestra en el desplegable).
@@ -474,6 +512,35 @@ export default function ReportesScreen() {
             searchable={false}
           />
         ) : null}
+        <View style={styles.estadoPagoRow}>
+            {(
+              [
+                ["todos", "Todos"],
+                ["pagos", "Pagados"],
+                ["pendientes", "Pendientes"],
+              ] as const
+            ).map(([valor, label]) => (
+              <TouchableOpacity
+                key={valor}
+                style={[
+                  styles.estadoPagoChip,
+                  estadoPagoFiltro === valor && styles.estadoPagoChipActive,
+                ]}
+                onPress={() => setEstadoPagoFiltro(valor)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: estadoPagoFiltro === valor }}
+              >
+                <Text
+                  style={[
+                    styles.estadoPagoText,
+                    estadoPagoFiltro === valor && styles.estadoPagoTextActive,
+                  ]}
+                >
+                  {label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+        </View>
         {hayFiltros ? (
           <TouchableOpacity
             style={styles.clearFiltersBtn}
@@ -979,6 +1046,32 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     marginTop: 12,
+  },
+  estadoPagoRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  estadoPagoChip: {
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#334155",
+    backgroundColor: "#0F172A",
+    justifyContent: "center",
+  },
+  estadoPagoChipActive: {
+    backgroundColor: "#3B82F6",
+    borderColor: "#60A5FA",
+  },
+  estadoPagoText: {
+    color: "#94A3B8",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  estadoPagoTextActive: {
+    color: "#FFFFFF",
   },
   clearFiltersBtn: {
     marginLeft: "auto",

@@ -733,7 +733,7 @@ export default function GastosScreen() {
 
   // Gastos fijos del mes y su estado (cargado / pendiente).
   const fixedItems: FixedExpenseItem[] = fixedExpenses.map((fijo) => {
-    const cargados = [...listaGastos, ...gastosFuturos].filter(
+    const cargados = [...listaGastos, ...gastosFuturos, ...historial].filter(
       (gasto) =>
         gasto.fixed_expense_id === fijo.id &&
         gasto.date.slice(0, 7) === mesFijosKey,
@@ -774,6 +774,28 @@ export default function GastosScreen() {
     setCardBrand("");
     setPaymentDueMonth("");
     setInstallments(1);
+    setModalNuevoVisible(true);
+  };
+
+  const editarGastoFijoCargado = (transactionId: string) => {
+    const gasto = [...listaGastos, ...gastosFuturos, ...historial].find(
+      (item) => item.id === transactionId,
+    );
+    if (!gasto) return;
+
+    const fijo = fixedExpenses.find(
+      (item) => item.id === gasto.fixed_expense_id,
+    );
+    setEditingExpenseId(gasto.id);
+    setFixedExpenseSeleccionado(fijo ?? null);
+    setDescription(gasto.description);
+    setAmount(String(gasto.amount));
+    setDate(new Date(`${gasto.date}T00:00:00`));
+    setSelectedCategoryId(gasto.category_id || fijo?.category_id || "");
+    setPaymentMethod(getPaymentMethodId(gasto));
+    setInstallments(Number(gasto.installments) || 1);
+    setCardBrand(gasto.card_brand || "");
+    setPaymentDueMonth(gasto.payment_due_month || "");
     setModalNuevoVisible(true);
   };
 
@@ -944,6 +966,7 @@ export default function GastosScreen() {
       onSelectMonth={setFixedMonthKey}
       onTogglePaid={togglePagado}
       onLoad={cargarGastoFijo}
+      onEditLoaded={editarGastoFijoCargado}
       onManage={() => setModalFijosVisible(true)}
     />
   );

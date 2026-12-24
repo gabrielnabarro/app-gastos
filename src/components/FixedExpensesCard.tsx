@@ -25,6 +25,7 @@ interface FixedExpensesCardProps {
   selectedMonthKey: string;
   onSelectMonth: (key: string) => void;
   onLoad: (id: string) => void;
+  onEditLoaded: (transactionId: string) => void;
   onTogglePaid: (transactionId: string, paid: boolean) => void;
   onManage: () => void;
 }
@@ -38,6 +39,7 @@ export default function FixedExpensesCard({
   selectedMonthKey,
   onSelectMonth,
   onLoad,
+  onEditLoaded,
   onTogglePaid,
   onManage,
 }: FixedExpensesCardProps) {
@@ -136,9 +138,19 @@ export default function FixedExpensesCard({
                 </View>
                 {cargado ? (
                   <View style={styles.loadedBox}>
-                    <Text style={styles.amountText}>
-                      {money(item.loadedAmount ?? 0)}
-                    </Text>
+                    <TouchableOpacity
+                      onPress={() =>
+                        item.transactionId
+                          ? onEditLoaded(item.transactionId)
+                          : undefined
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={`Editar monto de ${item.description}`}
+                    >
+                      <Text style={styles.amountText}>
+                        {money(item.loadedAmount ?? 0)}
+                      </Text>
+                    </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.paidBtn}
                       onPress={() =>
