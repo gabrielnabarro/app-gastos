@@ -7,6 +7,7 @@ import {
 } from "../constants/paymentMethods";
 import { addMonthsToKey } from "./creditCardStatements";
 import { getMonthLabel } from "./month";
+import { getPaymentStatus, paymentStatusLabel } from "./paymentStatus";
 import {
   buildXlsx,
   bytesToBase64,
@@ -38,10 +39,19 @@ const capitalize = (text: string) =>
 const text = (v: string | null): XlsxCell => ({ v, s: "text" });
 
 /** Arma el Excel con el detalle de cada gasto y una hoja de resumen. */
+export interface ExportOptions {
+  /** Tipos de tarjeta vigentes (para ubicar cada compra en su tarjeta). */
+  brandNames?: string[];
+  /** Indica si el resumen de una tarjeta en un mes ya se pagó. */
+  isStatementPaid?: (brand: string, month: string) => boolean;
+}
+
 export function buildGastosWorkbook(
   gastos: ExportableExpense[],
   monthKey: string,
+  options: ExportOptions = {},
 ): Uint8Array {
+  const isStatementPaid = options.isStatementPaid ?? (() => false);
   const ordenados = [...gastos].sort(
     (a, b) =>
       a.date.localeCompare(b.date) ||
@@ -87,7 +97,11 @@ export function buildGastosWorkbook(
       { v: monto, s: "money" },
       { v: monto / cuotas, s: "money" },
       text(mesPago),
-      text(gasto.is_paid === false ? "Pendiente de pago" : "Pagado"),
+      text(
+        paymentStatusLabel(
+          getPaymentStatus(gasto, isStatementPaid, options.brandNames),
+        ),
+      ),
       text(gasto.fixed_expense_id ? "Gasto fijo" : "Gasto"),
     ];
   });
@@ -167,6 +181,12 @@ export function buildGastosWorkbook(
     name: "Resumen",
     rows: [
       [{ v: `Resumen de ${mesLabel}`, s: "title" }],
+      [
+        {
+          v: "Estado de las compras con tarjeta de crédito: según el pago del resumen de cada mes de vencimiento.",
+          s: "default",
+        },
+      ],
       [],
       ...bloque(
         "Por categoría",

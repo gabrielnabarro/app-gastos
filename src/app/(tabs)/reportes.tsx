@@ -42,6 +42,7 @@ import {
 } from "../../utils/creditCardStatements";
 import { showAlert } from "../../hooks/useVoiceExpense";
 import { buildGastosWorkbook, guardarXlsx } from "../../utils/exportGastos";
+import { getPaymentStatus } from "../../utils/paymentStatus";
 import { matchesSearch } from "../../utils/expenseSearch";
 import { getMonthKey, getMonthLabel } from "../../utils/month";
 
@@ -147,6 +148,12 @@ export default function ReportesScreen() {
   const tarjetasActivas = mediosFiltroIds.includes(CREDIT_METHOD_ID)
     ? tarjetasFiltro
     : [];
+  // Estado de pago: en tarjeta de crédito depende del resumen del mes en que vence cada cuota.
+  const coincideEstadoPago = (gasto: Transaction) => {
+    if (estadoPagoFiltro === "todos") return true;
+    const estado = getPaymentStatus(gasto, resumenPago, tiposTarjeta).state;
+    return estadoPagoFiltro === "pagos" ? estado === "paid" : estado !== "paid";
+  };
   const excluyePorTarjeta = (gasto: Transaction) =>
     tarjetasActivas.length > 0 &&
     getPaymentMethodId(gasto) === CREDIT_METHOD_ID &&
@@ -247,9 +254,7 @@ export default function ReportesScreen() {
         (mediosFiltroIds.length === 0 ||
           mediosFiltroIds.includes(getPaymentMethodId(gasto))) &&
         !excluyePorTarjeta(gasto) &&
-        (estadoPagoFiltro === "todos" ||
-          (estadoPagoFiltro === "pagos" && gasto.is_paid !== false) ||
-          (estadoPagoFiltro === "pendientes" && gasto.is_paid === false)),
+        coincideEstadoPago(gasto),
     );
 
     gastosParaGrafico.forEach((gasto) => {
@@ -303,15 +308,7 @@ export default function ReportesScreen() {
       return false;
     }
     if (excluyePorTarjeta(gasto)) return false;
-    if (estadoPagoFiltro !== "todos") {
-      const esTarjeta = getPaymentMethodId(gasto) === CREDIT_METHOD_ID;
-      const pagado = esTarjeta
-        ? resumenPago(gasto.card_brand || "Otras tarjetas", mesSeleccionado)
-        : gasto.is_paid !== false;
-
-      if (estadoPagoFiltro === "pagos" && !pagado) return false;
-      if (estadoPagoFiltro === "pendientes" && pagado) return false;
-    }
+    if (!coincideEstadoPago(gasto)) return false;
     return matchesSearch(gasto, searchQuery);
   });
 
@@ -471,7 +468,10 @@ export default function ReportesScreen() {
     }
     setExportando(true);
     try {
-      const bytes = buildGastosWorkbook(gastosFiltrados, mesSeleccionado);
+      const bytes = buildGastosWorkbook(gastosFiltrados, mesSeleccionado, {
+        brandNames: tiposTarjeta,
+        isStatementPaid: resumenPago,
+      });
       await guardarXlsx(
         bytes,
         `Gastos_${mesSeleccionado}${hayFiltros ? "_filtrado" : ""}.xlsx`,
