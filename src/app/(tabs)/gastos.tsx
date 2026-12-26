@@ -167,11 +167,13 @@ export default function GastosScreen() {
   const [gastosFuturos, setGastosFuturos] = useState<Transaction[]>([]);
   const [fixedMonthKey, setFixedMonthKey] = useState("");
   const [ocultarTotal, setOcultarTotal] = useState(false);
-  const { names: tiposTarjeta } = useCardTypes();
+  const [actualizando, setActualizando] = useState(false);
+  const { names: tiposTarjeta, reload: recargarTipos } = useCardTypes();
   const {
     isPaid: resumenPago,
     setPaid: marcarResumenPago,
     available: pagosDisponibles,
+    reload: recargarPagos,
   } = useCardPayments();
 
   useEffect(() => {
@@ -949,6 +951,44 @@ export default function GastosScreen() {
     />
   );
 
+  // Actualizar: en la web recarga la app completa; en el celular vuelve a pedir los datos.
+  const actualizarApp = async () => {
+    if (actualizando) return;
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      window.location.reload();
+      return;
+    }
+    setActualizando(true);
+    try {
+      await Promise.all([
+        cargarDatosIniciales(),
+        recargarTipos(),
+        recargarPagos(),
+      ]);
+    } finally {
+      setActualizando(false);
+    }
+  };
+
+  // Variación contra el mes anterior (con los mismos filtros): positivo = gasté menos.
+  const mesAnteriorKey = mesActualKey ? addMonthsToKey(mesActualKey, -1) : "";
+  const gastosMesAnterior = historial.filter(
+    (gasto) => gasto.date.slice(0, 7) === mesAnteriorKey,
+  );
+  const totalMesAnterior = gastosMesAnterior
+    .filter(coincideFiltros)
+    .reduce((acc, gasto) => acc + Number(gasto.amount), 0);
+  const hayMesAnterior = gastosMesAnterior.length > 0;
+  const variacion = totalMesAnterior - totalFiltrado;
+  const variacionColor =
+    variacion > 0 ? "#4ADE80" : variacion < 0 ? "#F87171" : "#FFFFFF";
+  const variacionTexto = `${variacion > 0 ? "+" : variacion < 0 ? "-" : ""}$${Math.abs(
+    Math.round(variacion),
+  ).toLocaleString("es-AR")}`;
+  const mesAnteriorNombre = mesAnteriorKey
+    ? getMonthLabel(mesAnteriorKey).split(" ")[0]
+    : "";
+
   const profileHeader = (
     <View style={styles.headerRow}>
       <View style={styles.profileIdentity}>
@@ -971,7 +1011,16 @@ export default function GastosScreen() {
           <Text style={styles.profileSubtitle}>Gastos</Text>
         </View>
       </View>
-      <Text style={styles.headerMonth}>{getMonthLabel(mesActualKey)}</Text>
+      <TouchableOpacity
+        style={[styles.refreshButton, actualizando && styles.refreshButtonBusy]}
+        onPress={actualizarApp}
+        disabled={actualizando}
+        accessibilityRole="button"
+        accessibilityLabel="Actualizar"
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      >
+        <Ionicons name="refresh-outline" size={18} color="#CBD5E1" />
+      </TouchableOpacity>
     </View>
   );
 
@@ -1047,35 +1096,49 @@ export default function GastosScreen() {
           <Text style={styles.summaryMonth}>{getMonthLabel(mesActualKey)}</Text>
         </View>
 
-        <View style={styles.summaryIcon}>
-          <Ionicons name="wallet-outline" size={23} color="#FFFFFF" />
+        <View style={styles.variationBox}>
+          <Text
+            style={[
+              styles.variationAmount,
+              {
+                color:
+                  ocultarTotal || !hayMesAnterior ? "#FFFFFF" : variacionColor,
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {ocultarTotal ? "$ ••••" : hayMesAnterior ? variacionTexto : "—"}
+          </Text>
+          <Text style={styles.variationCaption} numberOfLines={1}>
+            {hayMesAnterior ? `vs. ${mesAnteriorNombre}` : "sin mes anterior"}
+          </Text>
         </View>
       </View>
 
-      <View style={styles.summaryLabelRow}>
-        <Text style={styles.summaryLabel}>Total de gastos registrados</Text>
+      <Text style={styles.summaryLabel}>Total de gastos registrados</Text>
+
+      <View style={styles.summaryAmountRow}>
+        <Text style={styles.summaryAmountValue} numberOfLines={1}>
+          {ocultarTotal
+            ? "$ ••••••"
+            : `$${totalFiltrado.toLocaleString("es-AR", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}`}
+        </Text>
         <TouchableOpacity
+          style={styles.summaryIcon}
           onPress={toggleOcultarTotal}
           accessibilityRole="button"
           accessibilityLabel={ocultarTotal ? "Mostrar total" : "Ocultar total"}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Ionicons
             name={ocultarTotal ? "eye-off-outline" : "eye-outline"}
-            size={20}
-            color="#DBEAFE"
+            size={23}
+            color="#FFFFFF"
           />
         </TouchableOpacity>
       </View>
-
-      <Text style={styles.summaryAmount}>
-        {ocultarTotal
-          ? "$ ••••••"
-          : `$${totalFiltrado.toLocaleString("es-AR", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}`}
-      </Text>
 
       <View style={styles.summaryDivider} />
 
@@ -1652,6 +1715,52 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.16,
     shadowRadius: 14,
     elevation: 4,
+  },
+
+  refreshButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "#1E293B",
+    borderWidth: 1,
+    borderColor: "#334155",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  refreshButtonBusy: { opacity: 0.5 },
+
+  variationBox: {
+    minHeight: 44,
+    maxWidth: 150,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: "rgba(15,23,42,0.4)",
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
+  variationAmount: { fontSize: 16, fontWeight: "800" },
+  variationCaption: {
+    color: "#DBEAFE",
+    fontSize: 10,
+    fontWeight: "600",
+    marginTop: 1,
+    textTransform: "capitalize",
+  },
+
+  summaryAmountRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    marginTop: 5,
+  },
+  summaryAmountValue: {
+    flex: 1,
+    minWidth: 0,
+    color: "#FFFFFF",
+    fontSize: 30,
+    fontWeight: "800",
   },
 
   summaryLabelRow: {
