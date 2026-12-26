@@ -21,7 +21,9 @@ import { ModalMaxWidth } from "../constants/theme";
 import { showAlert } from "../utils/alert";
 import {
   checkEmailExists,
+  extractAuthError,
   extractAuthParams,
+  getAuthRedirectUrl,
   isValidEmail,
   mapAuthError,
 } from "../utils/auth";
@@ -36,12 +38,16 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [loadingLogin, setLoadingLogin] = useState(false);
   const [loadingGoogle, setLoadingGoogle] = useState(false);
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [loadingSignup, setLoadingSignup] = useState(false);
+  const [resending, setResending] = useState(false);
 
   const [resetModalVisible, setResetModalVisible] = useState(false);
   const [resetEmail, setResetEmail] = useState("");
   const [sendingReset, setSendingReset] = useState(false);
 
-  const isBusy = loadingLogin || loadingGoogle;
+  const isBusy = loadingLogin || loadingGoogle || loadingSignup || resending;
 
   const handleLogin = async () => {
     const trimmedEmail = email.trim();
@@ -105,6 +111,111 @@ export default function LoginScreen() {
     }
   };
 
+  const cambiarModo = (nuevo: "login" | "signup") => {
+    setMode(nuevo);
+    setPassword("");
+    setConfirmPassword("");
+    setShowPassword(false);
+  };
+
+  // Crear cuenta con correo y contraseña (sin Google).
+  const handleSignUp = async () => {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !isValidEmail(trimmedEmail)) {
+      showAlert(
+        "Correo inválido",
+        "Por favor ingresá un correo electrónico válido.",
+        "warning",
+      );
+      return;
+    }
+    if (password.length < 6) {
+      showAlert(
+        "Contraseña muy corta",
+        "La contraseña debe tener al menos 6 caracteres.",
+        "warning",
+      );
+      return;
+    }
+    if (password !== confirmPassword) {
+      showAlert(
+        "Las contraseñas no coinciden",
+        "Revisá que las dos contraseñas sean iguales.",
+        "warning",
+      );
+      return;
+    }
+
+    setLoadingSignup(true);
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: trimmedEmail,
+        password,
+        options: { emailRedirectTo: getAuthRedirectUrl() },
+      });
+      if (error) throw error;
+
+      // Supabase no devuelve error si el correo ya existe: responde con identities vacías.
+      if (data.user && (data.user.identities?.length ?? 0) === 0) {
+        const mapped = mapAuthError(
+          { message: "User already registered" },
+          "signup",
+        );
+        showAlert(mapped.title, mapped.message, "warning");
+        return;
+      }
+
+      // Si el servidor no pide confirmar el correo, la sesión ya está activa.
+      if (data.session) {
+        router.replace("/(tabs)/gastos");
+        return;
+      }
+
+      showAlert(
+        "Revisá tu correo",
+        "Te enviamos un enlace para confirmar tu cuenta. Revisá tu bandeja de entrada (y spam) y después iniciá sesión.",
+        "success",
+      );
+      cambiarModo("login");
+    } catch (error: any) {
+      const mapped = mapAuthError(error, "signup");
+      showAlert(mapped.title, mapped.message, "error");
+    } finally {
+      setLoadingSignup(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !isValidEmail(trimmedEmail)) {
+      showAlert(
+        "Correo inválido",
+        'Escribí tu correo electrónico arriba y volvé a tocar "Reenviar".',
+        "warning",
+      );
+      return;
+    }
+    setResending(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: trimmedEmail,
+        options: { emailRedirectTo: getAuthRedirectUrl() },
+      });
+      if (error) throw error;
+      showAlert(
+        "Correo reenviado",
+        "Si ese correo tiene una cuenta sin confirmar, te enviamos un nuevo enlace. Revisá también el spam.",
+        "success",
+      );
+    } catch (error: any) {
+      const mapped = mapAuthError(error, "signup");
+      showAlert(mapped.title, mapped.message, "error");
+    } finally {
+      setResending(false);
+    }
+  };
+
   const handleGoogleLogin = async () => {
     setLoadingGoogle(true);
     try {
@@ -138,6 +249,15 @@ export default function LoginScreen() {
         redirectTo,
       );
       if (result.type === "success" && result.url) {
+        const authError = extractAuthError(result.url);
+        if (authError) {
+          const mapped = mapAuthError(
+            { message: authError.description || authError.error },
+            "google",
+          );
+          showAlert(mapped.title, mapped.message, "error");
+          return;
+        }
         const { accessToken, refreshToken, code } = extractAuthParams(
           result.url,
         );
@@ -228,7 +348,9 @@ export default function LoginScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.formContainer}>
-        <Text style={styles.title}>Iniciar Sesión</Text>
+        <Text style={styles.title}>
+          {mode === "login" ? "Iniciar Sesión" : "Crear cuenta"}
+        </Text>
 
         <TextInput
           style={styles.input}
@@ -252,8 +374,8 @@ export default function LoginScreen() {
             value={password}
             onChangeText={setPassword}
             editable={!isBusy}
-            returnKeyType="go"
-            onSubmitEditing={handleLogin}
+            returnKeyType={mode === "login" ? "go" : "next"}
+            onSubmitEditing={mode === "login" ? handleLogin : undefined}
           />
           <TouchableOpacity
             style={styles.passwordToggle}
@@ -272,23 +394,57 @@ export default function LoginScreen() {
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity
-          style={styles.forgotBtn}
-          onPress={openResetModal}
-          disabled={isBusy}
-        >
-          <Text style={styles.forgotText}>¿Olvidaste tu contraseña?</Text>
-        </TouchableOpacity>
+        {mode === "login" ? (
+          <View style={styles.linksRow}>
+            <TouchableOpacity
+              onPress={handleResendConfirmation}
+              disabled={isBusy}
+              accessibilityRole="button"
+            >
+              <Text style={styles.forgotText}>
+                {resending ? "Enviando…" : "Reenviar confirmación"}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={openResetModal}
+              disabled={isBusy}
+              accessibilityRole="button"
+            >
+              <Text style={styles.forgotText}>¿Olvidaste tu contraseña?</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <>
+            <TextInput
+              style={styles.input}
+              placeholder="Repetir contraseña"
+              placeholderTextColor="#94A3B8"
+              secureTextEntry={!showPassword}
+              autoComplete="password"
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              editable={!isBusy}
+              returnKeyType="go"
+              onSubmitEditing={handleSignUp}
+            />
+            <Text style={styles.hintText}>
+              Mínimo 6 caracteres. Si el servidor lo pide, te vamos a enviar un
+              correo para confirmar la cuenta.
+            </Text>
+          </>
+        )}
 
         <TouchableOpacity
           style={[styles.button, isBusy && styles.buttonDisabled]}
-          onPress={handleLogin}
+          onPress={mode === "login" ? handleLogin : handleSignUp}
           disabled={isBusy}
         >
-          {loadingLogin ? (
+          {loadingLogin || loadingSignup ? (
             <ActivityIndicator color="#FFF" size="small" />
           ) : (
-            <Text style={styles.buttonText}>Entrar</Text>
+            <Text style={styles.buttonText}>
+              {mode === "login" ? "Entrar" : "Crear cuenta"}
+            </Text>
           )}
         </TouchableOpacity>
 
@@ -312,6 +468,21 @@ export default function LoginScreen() {
             </>
           )}
         </TouchableOpacity>
+
+        <View style={styles.switchRow}>
+          <Text style={styles.switchText}>
+            {mode === "login" ? "¿No tenés cuenta?" : "¿Ya tenés cuenta?"}
+          </Text>
+          <TouchableOpacity
+            onPress={() => cambiarModo(mode === "login" ? "signup" : "login")}
+            disabled={isBusy}
+            accessibilityRole="button"
+          >
+            <Text style={styles.switchLink}>
+              {mode === "login" ? "Crear cuenta" : "Iniciar sesión"}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <Modal
@@ -429,6 +600,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  linksRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+    marginTop: -4,
+    marginBottom: 20,
+  },
+  hintText: {
+    color: "#94A3B8",
+    fontSize: 13,
+    marginTop: -4,
+    marginBottom: 20,
+  },
+  switchRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 24,
+  },
+  switchText: { color: "#94A3B8", fontSize: 14 },
+  switchLink: { color: "#60A5FA", fontSize: 14, fontWeight: "700" },
   forgotBtn: {
     alignSelf: "flex-end",
     marginTop: -4,

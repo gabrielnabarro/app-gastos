@@ -6,7 +6,13 @@ import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { supabase } from "../../supabase";
 import AppAlertModal from "../components/AppAlertModal";
-import { extractAuthParams, isWebRecoveryUrl } from "../utils/auth";
+import { showAlert } from "../utils/alert";
+import {
+  extractAuthError,
+  extractAuthParams,
+  isWebRecoveryUrl,
+  mapAuthError,
+} from "../utils/auth";
 
 export default function RootLayout() {
   const [session, setSession] = useState<Session | null>(null);
@@ -17,6 +23,20 @@ export default function RootLayout() {
 
   const segments = useSegments();
   const router = useRouter();
+
+  // 0. En web, si Google/Supabase volvió con un error en la URL (por ejemplo, no se pudo
+  //    crear la cuenta), lo mostramos en vez de dejar al usuario en el login sin explicación.
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    const authError = extractAuthError(window.location.href);
+    if (!authError) return;
+    const mapped = mapAuthError(
+      { message: authError.description || authError.error },
+      "google",
+    );
+    showAlert(mapped.title, mapped.message, "error");
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
 
   // 1. Efecto para suscribirse a los cambios de autenticación
   useEffect(() => {
