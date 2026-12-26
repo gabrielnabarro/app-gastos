@@ -28,6 +28,7 @@ export default function Root({ children }: PropsWithChildren) {
     <html lang="es" style={{ backgroundColor: "#0F172A" }}>
       <head>
         <meta charSet="utf-8" />
+        <title>Mis Gastos</title>
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta
           name="viewport"
@@ -37,11 +38,17 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="color-scheme" content="dark" />
 
         {/* Al agregar la app a la pantalla de inicio se abre a pantalla completa, sin barras del navegador. */}
+        <link
+          rel="icon"
+          type="image/png"
+          sizes="32x32"
+          href="/favicon-32.png"
+        />
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-title" content="Gastos" />
+        <meta name="apple-mobile-web-app-title" content="Mis Gastos" />
         <meta
           name="apple-mobile-web-app-status-bar-style"
           content="black-translucent"

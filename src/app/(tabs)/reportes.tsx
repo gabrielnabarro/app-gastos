@@ -40,6 +40,8 @@ import {
   getFirstDueMonth,
   getInstallmentCount,
 } from "../../utils/creditCardStatements";
+import { showAlert } from "../../hooks/useVoiceExpense";
+import { buildGastosWorkbook, guardarXlsx } from "../../utils/exportGastos";
 import { matchesSearch } from "../../utils/expenseSearch";
 import { getMonthKey, getMonthLabel } from "../../utils/month";
 
@@ -136,6 +138,7 @@ export default function ReportesScreen() {
   const [categoriasFiltroIds, setCategoriasFiltroIds] = useState<string[]>([]);
   const [mediosFiltroIds, setMediosFiltroIds] = useState<string[]>([]);
   const [tarjetasFiltro, setTarjetasFiltro] = useState<string[]>([]);
+  const [exportando, setExportando] = useState(false);
   const [estadoPagoFiltro, setEstadoPagoFiltro] = useState<
     "todos" | "pagos" | "pendientes"
   >("todos");
@@ -459,6 +462,40 @@ export default function ReportesScreen() {
     );
   }
 
+  // Exporta a Excel lo que se ve en pantalla: el mes seleccionado con los filtros aplicados.
+  const exportarExcel = async () => {
+    if (exportando) return;
+    if (gastosFiltrados.length === 0) {
+      showAlert("Exportar a Excel", "No hay gastos para exportar en este mes.");
+      return;
+    }
+    setExportando(true);
+    try {
+      const bytes = buildGastosWorkbook(gastosFiltrados, mesSeleccionado);
+      await guardarXlsx(
+        bytes,
+        `Gastos_${mesSeleccionado}${hayFiltros ? "_filtrado" : ""}.xlsx`,
+      );
+    } catch (error: any) {
+      showAlert("No se pudo exportar", error.message);
+    } finally {
+      setExportando(false);
+    }
+  };
+
+  const botonExportar = (
+    <TouchableOpacity
+      style={[styles.exportButton, exportando && styles.exportButtonBusy]}
+      onPress={exportarExcel}
+      disabled={exportando}
+      accessibilityRole="button"
+      accessibilityLabel="Exportar a Excel"
+    >
+      <Ionicons name="download-outline" size={18} color="#FFFFFF" />
+      <Text style={styles.exportButtonText}>Excel</Text>
+    </TouchableOpacity>
+  );
+
   const filtrosCard = (
     <View style={styles.monthFilterCard}>
       <View style={styles.monthFilterRow}>
@@ -665,6 +702,7 @@ export default function ReportesScreen() {
           <View style={styles.desktopContent}>
             <View style={styles.headerRow}>
               <Text style={styles.headerTitle}>Reportes</Text>
+              {botonExportar}
             </View>
             <View style={styles.desktopLayout}>
               <View style={styles.desktopLeft}>
@@ -695,6 +733,7 @@ export default function ReportesScreen() {
               <>
                 <View style={styles.headerRow}>
                   <Text style={styles.headerTitle}>Reportes</Text>
+                  {botonExportar}
                 </View>
                 <View style={styles.mobileFilterToggleRow}>
                   <View>
@@ -1013,6 +1052,17 @@ const styles = StyleSheet.create({
     maxWidth: DesktopMaxWidth,
     alignSelf: "center",
   },
+  exportButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 38,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: "#16A34A",
+  },
+  exportButtonBusy: { opacity: 0.5 },
+  exportButtonText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
