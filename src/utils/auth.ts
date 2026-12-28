@@ -70,6 +70,16 @@ export function getAuthRedirectUrl(): string | undefined {
   return Linking.createURL("/");
 }
 
+/** En web, true si el usuario llegó desde el enlace de confirmación de su correo. */
+export function isWebSignupConfirmationUrl(): boolean {
+  if (Platform.OS !== "web" || typeof window === "undefined") return false;
+  const { hash, search } = window.location;
+  return (
+    /(^|[#?&])type=signup(&|$)/.test(hash) ||
+    /[?&]type=signup(&|$)/.test(search)
+  );
+}
+
 /** Detecta en web si la URL actual corresponde a un enlace de recuperación de contraseña. */
 export function isWebRecoveryUrl(): boolean {
   if (Platform.OS !== "web" || typeof window === "undefined") return false;
@@ -176,6 +186,48 @@ export function mapAuthError(
     return {
       title: "Correo no registrado",
       message: "No existe una cuenta registrada con ese correo electrónico.",
+    };
+  }
+
+  if (
+    lower.includes("error sending confirmation email") ||
+    lower.includes("error sending")
+  ) {
+    return {
+      title: "No se pudo enviar el correo",
+      message:
+        "El servidor no pudo enviar el correo de confirmación. Configurá un servidor de correo propio en Supabase (Authentication > Emails > SMTP Settings) o probá de nuevo más tarde.",
+    };
+  }
+
+  if (lower.includes("email address not authorized")) {
+    return {
+      title: "Correo no autorizado",
+      message:
+        "El servidor de correo de prueba de Supabase solo envía a los miembros del proyecto. Configurá un SMTP propio en Authentication > Emails > SMTP Settings.",
+    };
+  }
+
+  if (
+    lower.includes("email rate limit exceeded") ||
+    lower.includes("over_email_send_rate_limit")
+  ) {
+    return {
+      title: "Límite de correos alcanzado",
+      message:
+        "Se enviaron demasiados correos en poco tiempo. Esperá un rato y volvé a intentar, o configurá un SMTP propio en Supabase.",
+    };
+  }
+
+  if (
+    lower.includes("otp_expired") ||
+    lower.includes("link is invalid or has expired") ||
+    lower.includes("token has expired")
+  ) {
+    return {
+      title: "Enlace vencido",
+      message:
+        'El enlace de confirmación venció o ya se usó. En el login tocá "Reenviar confirmación" para recibir uno nuevo.',
     };
   }
 
