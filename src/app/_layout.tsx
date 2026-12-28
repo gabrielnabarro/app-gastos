@@ -11,18 +11,32 @@ import {
   extractAuthError,
   extractAuthParams,
   isWebRecoveryUrl,
+  isWebSignupConfirmationUrl,
   mapAuthError,
 } from "../utils/auth";
 
 export default function RootLayout() {
   const [session, setSession] = useState<Session | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
+  // true si el usuario entró desde el enlace de confirmación del correo.
+  const [cuentaConfirmada] = useState(() => isWebSignupConfirmationUrl());
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(() =>
     isWebRecoveryUrl(),
   );
 
   const segments = useSegments();
   const router = useRouter();
+
+  // Aviso después de confirmar el correo desde el enlace del mail.
+  useEffect(() => {
+    if (cuentaConfirmada) {
+      showAlert(
+        "¡Correo confirmado!",
+        "Tu cuenta fue verificada correctamente. ¡Bienvenido!",
+        "success",
+      );
+    }
+  }, [cuentaConfirmada]);
 
   // 0. En web, si Google/Supabase volvió con un error en la URL (por ejemplo, no se pudo
   //    crear la cuenta), lo mostramos en vez de dejar al usuario en el login sin explicación.
