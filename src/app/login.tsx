@@ -553,7 +553,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -571,7 +571,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   input: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     color: "#F8FAFC",
     padding: 16,
     borderRadius: 16,
@@ -583,7 +583,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   passwordInput: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     color: "#F8FAFC",
     paddingVertical: 16,
     paddingLeft: 16,
@@ -622,19 +622,19 @@ const styles = StyleSheet.create({
     marginTop: 24,
   },
   switchText: { color: "#94A3B8", fontSize: 14 },
-  switchLink: { color: "#60A5FA", fontSize: 14, fontWeight: "700" },
+  switchLink: { color: "#22D3EE", fontSize: 14, fontWeight: "700" },
   forgotBtn: {
     alignSelf: "flex-end",
     marginTop: -4,
     marginBottom: 20,
   },
   forgotText: {
-    color: "#60A5FA",
+    color: "#22D3EE",
     fontSize: 14,
     fontWeight: "500",
   },
   button: {
-    backgroundColor: "#3B82F6",
+    backgroundColor: "#0891B2",
     padding: 16,
     borderRadius: 16,
     alignItems: "center",
@@ -652,7 +652,7 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: "#334155",
+    backgroundColor: "#2A3445",
   },
   dividerText: {
     color: "#94A3B8",
@@ -663,9 +663,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
     padding: 16,
     borderRadius: 16,
   },
@@ -682,7 +682,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalContent: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     width: "100%",
     maxWidth: ModalMaxWidth,
     borderRadius: 24,
@@ -703,7 +703,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   modalInput: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     color: "#F8FAFC",
     padding: 16,
     borderRadius: 12,
@@ -712,8 +712,8 @@ const styles = StyleSheet.create({
   },
   modalButtons: { flexDirection: "row", gap: 12 },
   modalBtn: { flex: 1, padding: 16, borderRadius: 12, alignItems: "center" },
-  modalBtnCancel: { backgroundColor: "#334155" },
-  modalBtnSend: { backgroundColor: "#3B82F6" },
+  modalBtnCancel: { backgroundColor: "#2A3445" },
+  modalBtnSend: { backgroundColor: "#0891B2" },
   modalBtnTextCancel: { color: "#F8FAFC", fontWeight: "600" },
   modalBtnTextSend: { color: "#FFF", fontWeight: "bold" },
 });

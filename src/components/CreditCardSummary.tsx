@@ -27,8 +27,8 @@ interface CreditCardSummaryProps {
 }
 
 const BRAND_COLORS: Record<string, string> = {
-  VISA: "#60A5FA",
-  "American Express": "#34D399",
+  VISA: "#22D3EE",
+  "American Express": "#2EE59D",
 };
 const EXTRA_COLORS = ["#F59E0B", "#EC4899", "#8B5CF6", "#06B6D4", "#F97316"];
 
@@ -97,7 +97,7 @@ export default function CreditCardSummary({
           <Text style={styles.meta}>{resumen}</Text>
         </View>
         {todoPago ? (
-          <Ionicons name="checkmark-circle" size={22} color="#4ADE80" />
+          <Ionicons name="checkmark-circle" size={22} color="#2EE59D" />
         ) : null}
         <Ionicons
           name={expandido ? "chevron-up" : "chevron-down"}
@@ -162,7 +162,7 @@ export default function CreditCardSummary({
                           <Ionicons
                             name="checkmark-circle"
                             size={16}
-                            color="#4ADE80"
+                            color="#2EE59D"
                           />
                         ) : null}
                         <Text
@@ -261,7 +261,7 @@ export default function CreditCardSummary({
                     }
                     accessibilityRole="button"
                   >
-                    <Ionicons name="list-outline" size={16} color="#7FB0FF" />
+                    <Ionicons name="list-outline" size={16} color="#22D3EE" />
                     <Text style={styles.detailText}>Ver lista de pagos</Text>
                   </TouchableOpacity>
                 </View>
@@ -289,12 +289,12 @@ export default function CreditCardSummary({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 20,
     padding: 16,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
   },
   header: { flexDirection: "row", alignItems: "center", gap: 12 },
   title: { color: "#F8FAFC", fontSize: 18, fontWeight: "700" },
@@ -308,9 +308,9 @@ const styles = StyleSheet.create({
     borderColor: "#EF444455",
   },
   totalNext: {
-    backgroundColor: "#1D3A6B66",
+    backgroundColor: "#0F3D4966",
     borderWidth: 1,
-    borderColor: "#3B82F655",
+    borderColor: "#0891B255",
   },
   totalLabel: { color: "#CBD5E1", fontSize: 12, fontWeight: "600" },
   totalValue: {
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
   brandCard: {
     flex: 1,
     minWidth: 240,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     borderRadius: 14,
     padding: 14,
   },
@@ -351,9 +351,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#475569",
   },
-  paidBtnOn: { backgroundColor: "#14532D55", borderColor: "#4ADE80" },
+  paidBtnOn: { backgroundColor: "#14532D55", borderColor: "#2EE59D" },
   paidText: { color: "#CBD5E1", fontSize: 12, fontWeight: "700" },
-  paidTextOn: { color: "#4ADE80" },
+  paidTextOn: { color: "#2EE59D" },
   line: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -363,17 +363,17 @@ const styles = StyleSheet.create({
   },
   lineLabel: { color: "#CBD5E1", fontSize: 14, flex: 1 },
   lineAmount: { color: "#F8FAFC", fontSize: 15, fontWeight: "700" },
-  amountPaid: { color: "#4ADE80", textDecorationLine: "line-through" },
+  amountPaid: { color: "#2EE59D", textDecorationLine: "line-through" },
   lineLabelStrong: {
-    color: "#BFD8FF",
+    color: "#A5F3FC",
     fontSize: 14,
     fontWeight: "600",
     flex: 1,
   },
-  lineAmountStrong: { color: "#BFD8FF", fontSize: 15, fontWeight: "700" },
+  lineAmountStrong: { color: "#A5F3FC", fontSize: 15, fontWeight: "700" },
   subLabel: { color: "#94A3B8", fontSize: 13, flex: 1, paddingLeft: 10 },
   subAmount: { color: "#94A3B8", fontSize: 13 },
-  separator: { height: 1, backgroundColor: "#334155", marginVertical: 8 },
+  separator: { height: 1, backgroundColor: "#2A3445", marginVertical: 8 },
   laterTitle: {
     color: "#CBD5E1",
     fontSize: 13,
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: "#334155",
+    borderTopColor: "#2A3445",
   },
-  detailText: { color: "#7FB0FF", fontSize: 13, fontWeight: "600" },
+  detailText: { color: "#22D3EE", fontSize: 13, fontWeight: "600" },
 });

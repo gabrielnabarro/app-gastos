@@ -7,7 +7,7 @@ html, body {
   width: 100%;
   height: 100%;
   margin: 0;
-  background-color: #0F172A;
+  background-color: #111724;
   overflow: hidden;
   overscroll-behavior: none;
 }
@@ -25,7 +25,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 
 export default function Root({ children }: PropsWithChildren) {
   return (
-    <html lang="es" style={{ backgroundColor: "#0F172A" }}>
+    <html lang="es" style={{ backgroundColor: "#111724" }}>
       <head>
         <meta charSet="utf-8" />
         <title>Mis Gastos</title>
@@ -34,7 +34,7 @@ export default function Root({ children }: PropsWithChildren) {
           name="viewport"
           content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover"
         />
-        <meta name="theme-color" content="#0F172A" />
+        <meta name="theme-color" content="#111724" />
         <meta name="color-scheme" content="dark" />
 
         {/* Al agregar la app a la pantalla de inicio se abre a pantalla completa, sin barras del navegador. */}

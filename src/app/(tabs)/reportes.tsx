@@ -454,7 +454,7 @@ export default function ReportesScreen() {
   if (loading) {
     return (
       <View style={[styles.container, styles.centerAll]}>
-        <ActivityIndicator size="large" color="#3B82F6" />
+        <ActivityIndicator size="large" color="#0891B2" />
       </View>
     );
   }
@@ -980,7 +980,7 @@ export default function ReportesScreen() {
                               color:
                                 modalConfig.gasto.is_paid === false
                                   ? "#F87171"
-                                  : "#4ADE80",
+                                  : "#2EE59D",
                             },
                           ]}
                         >
@@ -1011,7 +1011,7 @@ export default function ReportesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0F172A" },
+  container: { flex: 1, backgroundColor: "#111724" },
   centerAll: { justifyContent: "center", alignItems: "center" },
   desktopPage: {
     flex: 1,
@@ -1074,9 +1074,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#172033",
+    backgroundColor: "#141B27",
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
     borderRadius: 14,
     paddingVertical: 10,
     paddingHorizontal: 12,
@@ -1096,15 +1096,15 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     alignItems: "center",
     justifyContent: "center",
   },
   monthFilterCard: {
-    backgroundColor: "#172033",
+    backgroundColor: "#141B27",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
     padding: 10,
     marginBottom: 12,
   },
@@ -1117,13 +1117,13 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     justifyContent: "center",
     alignItems: "center",
   },
   monthArrowText: { color: "#F8FAFC", fontSize: 30, lineHeight: 32 },
   cardSummary: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 16,
     padding: 16,
     marginHorizontal: 24,
@@ -1140,7 +1140,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   cardSummaryTotal: {
-    color: "#60A5FA",
+    color: "#22D3EE",
     fontSize: 18,
     fontWeight: "800",
   },
@@ -1157,7 +1157,7 @@ const styles = StyleSheet.create({
   },
   cardDueList: {
     borderTopWidth: 1,
-    borderTopColor: "#334155",
+    borderTopColor: "#2A3445",
     marginTop: 8,
     paddingTop: 10,
   },
@@ -1171,7 +1171,7 @@ const styles = StyleSheet.create({
     height: 44,
     marginHorizontal: 8,
     borderRadius: 12,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -1181,14 +1181,14 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   searchInput: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     color: "#F8FAFC",
     height: 48,
     borderRadius: 12,
     paddingHorizontal: 14,
     marginTop: 12,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
   },
   filterRow: {
     flexDirection: "row",
@@ -1207,13 +1207,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#334155",
-    backgroundColor: "#0F172A",
+    borderColor: "#2A3445",
+    backgroundColor: "#111724",
     justifyContent: "center",
   },
   estadoPagoChipActive: {
-    backgroundColor: "#3B82F6",
-    borderColor: "#60A5FA",
+    backgroundColor: "#0891B2",
+    borderColor: "#22D3EE",
   },
   estadoPagoText: {
     color: "#94A3B8",
@@ -1229,12 +1229,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 8,
   },
-  clearFiltersText: { color: "#7FB0FF", fontSize: 14, fontWeight: "600" },
+  clearFiltersText: { color: "#22D3EE", fontSize: 14, fontWeight: "600" },
   chipsWrap: { marginTop: 12 },
   monthPickerModal: {
     width: "100%",
     maxWidth: ModalMaxWidth,
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 24,
     padding: 20,
   },
@@ -1248,7 +1248,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -1266,11 +1266,11 @@ const styles = StyleSheet.create({
     width: "31%",
     minHeight: 52,
     borderRadius: 12,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     justifyContent: "center",
     alignItems: "center",
   },
-  monthGridItemActive: { backgroundColor: "#3B82F6" },
+  monthGridItemActive: { backgroundColor: "#0891B2" },
   monthGridText: {
     color: "#94A3B8",
     fontSize: 15,
@@ -1278,7 +1278,7 @@ const styles = StyleSheet.create({
   },
   monthGridTextActive: { color: "#FFFFFF" },
   chartCard: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 24,
     padding: 20,
     marginBottom: 16,
@@ -1295,7 +1295,7 @@ const styles = StyleSheet.create({
   statsRow: { flexDirection: "row", gap: 16, marginBottom: 24 },
   statCard: {
     flex: 1,
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     padding: 16,
     borderRadius: 16,
   },
@@ -1306,7 +1306,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   statLabel: { fontSize: 13, color: "#94A3B8" },
-  infoIcon: { fontSize: 12, color: "#3B82F6", fontWeight: "bold" },
+  infoIcon: { fontSize: 12, color: "#0891B2", fontWeight: "bold" },
   statValue: { fontSize: 18, fontWeight: "bold", color: "#F8FAFC" },
   sectionTitle: {
     fontSize: 20,
@@ -1319,7 +1319,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     padding: 16,
     borderRadius: 16,
     marginBottom: 12,
@@ -1356,7 +1356,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalContent: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 24,
     padding: 24,
     width: "100%",
@@ -1377,7 +1377,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   detailBox: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     borderRadius: 16,
     padding: 16,
     marginBottom: 24,
@@ -1388,7 +1388,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#1E293B",
+    borderBottomColor: "#171E2B",
   },
   detailLabel: { fontSize: 14, color: "#94A3B8", fontWeight: "500" },
   detailValue: {
@@ -1399,7 +1399,7 @@ const styles = StyleSheet.create({
     textAlign: "right",
   },
   btnCerrar: {
-    backgroundColor: "#3B82F6",
+    backgroundColor: "#0891B2",
     padding: 16,
     borderRadius: 12,
     alignItems: "center",

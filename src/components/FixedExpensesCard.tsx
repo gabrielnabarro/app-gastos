@@ -57,7 +57,7 @@ export default function FixedExpensesCard({
         onPress={onManage}
         accessibilityRole="button"
       >
-        <Ionicons name="repeat-outline" size={22} color="#7FB0FF" />
+        <Ionicons name="repeat-outline" size={22} color="#22D3EE" />
         <View style={styles.flex}>
           <Text style={styles.title}>Gastos fijos</Text>
           <Text style={styles.meta}>
@@ -179,7 +179,7 @@ export default function FixedExpensesCard({
                       <Ionicons
                         name={item.paid ? "checkbox" : "square-outline"}
                         size={24}
-                        color={item.paid ? "#4ADE80" : "#94A3B8"}
+                        color={item.paid ? "#2EE59D" : "#94A3B8"}
                       />
                       <Text
                         style={[
@@ -220,23 +220,23 @@ export default function FixedExpensesCard({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 20,
     padding: 16,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
   },
   emptyCard: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 20,
     padding: 16,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
   },
   header: { flexDirection: "row", alignItems: "center", gap: 12 },
   title: { color: "#F8FAFC", fontSize: 16, fontWeight: "700" },
@@ -247,29 +247,29 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 18,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
   },
-  monthChipActive: { backgroundColor: "#1D3A6B", borderColor: "#3B82F6" },
+  monthChipActive: { backgroundColor: "#0F3D49", borderColor: "#0891B2" },
   monthChipText: { color: "#94A3B8", fontSize: 13, fontWeight: "600" },
-  monthChipTextActive: { color: "#BFD8FF" },
+  monthChipTextActive: { color: "#A5F3FC" },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     paddingVertical: 10,
     borderTopWidth: 1,
-    borderTopColor: "#334155",
+    borderTopColor: "#2A3445",
   },
   rowTitle: { color: "#F8FAFC", fontSize: 15, fontWeight: "600" },
   loadedBox: { flexDirection: "row", alignItems: "center", gap: 12 },
   amountText: { color: "#F8FAFC", fontSize: 14, fontWeight: "700" },
   paidBtn: { flexDirection: "row", alignItems: "center", gap: 6 },
   paidText: { color: "#94A3B8", fontSize: 13, fontWeight: "600" },
-  paidTextOn: { color: "#4ADE80" },
+  paidTextOn: { color: "#2EE59D" },
   loadBtn: {
-    backgroundColor: "#3B82F6",
+    backgroundColor: "#0891B2",
     borderRadius: 10,
     paddingVertical: 8,
     paddingHorizontal: 16,
@@ -277,9 +277,9 @@ const styles = StyleSheet.create({
   loadBtnText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
   manageBtn: {
     borderTopWidth: 1,
-    borderTopColor: "#334155",
+    borderTopColor: "#2A3445",
     paddingTop: 12,
     alignItems: "center",
   },
-  manageText: { color: "#7FB0FF", fontSize: 14, fontWeight: "600" },
+  manageText: { color: "#22D3EE", fontSize: 14, fontWeight: "600" },
 });

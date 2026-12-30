@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { Platform } from "react-native";
+import { Platform, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Palette, WideContentMaxWidth } from "../../constants/theme";
 
@@ -9,10 +9,16 @@ export default function TabsLayout() {
   // Deja lugar para la barra inferior del celular (indicador de inicio / barra de Safari).
   const insets = useSafeAreaInsets();
 
+  const { width } = useWindowDimensions();
+  const sidebar = isWeb && width >= 900;
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarPosition: sidebar ? "left" : "bottom",
+        tabBarLabelPosition: sidebar ? "beside-icon" : "below-icon",
+        tabBarActiveBackgroundColor: sidebar ? Palette.surfaceElevated : undefined,
 
         sceneStyle: {
           backgroundColor: Palette.background,
@@ -34,13 +40,22 @@ export default function TabsLayout() {
           elevation: 0,
           shadowOpacity: 0,
 
-          ...(isWeb
+          ...((sidebar
+            ? {
+                width: 220,
+                height: "100%",
+                paddingTop: 16,
+                borderTopWidth: 0,
+                borderRightWidth: 1,
+                borderRightColor: Palette.border,
+              }
+            : isWeb
             ? {
                 width: "100%",
                 maxWidth: WideContentMaxWidth,
                 alignSelf: "center",
               }
-            : {}),
+            : {}) as object),
         },
 
         tabBarItemStyle: {

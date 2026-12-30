@@ -137,7 +137,7 @@ export default function ModalDetalleTarjeta({
                 <Ionicons
                   name={pago ? "checkmark-circle" : "ellipse-outline"}
                   size={18}
-                  color={pago ? "#4ADE80" : "#CBD5E1"}
+                  color={pago ? "#2EE59D" : "#CBD5E1"}
                 />
                 <Text style={[styles.paidText, pago && styles.paidTextOn]}>
                   {pago ? "Pago" : "Marcar pago"}
@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
   content: {
     width: "100%",
     maxWidth: ModalMaxWidth,
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 24,
     padding: 24,
   },
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     borderRadius: 14,
     padding: 6,
   },
@@ -212,7 +212,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -237,9 +237,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#475569",
   },
-  paidBtnOn: { backgroundColor: "#14532D55", borderColor: "#4ADE80" },
+  paidBtnOn: { backgroundColor: "#14532D55", borderColor: "#2EE59D" },
   paidText: { color: "#CBD5E1", fontSize: 13, fontWeight: "700" },
-  paidTextOn: { color: "#4ADE80" },
+  paidTextOn: { color: "#2EE59D" },
   list: { marginTop: 4 },
   empty: { color: "#94A3B8", textAlign: "center", paddingVertical: 24 },
   entry: {
@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 12,
     borderTopWidth: 1,
-    borderTopColor: "#334155",
+    borderTopColor: "#2A3445",
   },
   entryTitle: { color: "#F8FAFC", fontSize: 15, fontWeight: "600" },
   entryMeta: { color: "#94A3B8", fontSize: 12, marginTop: 2 },

@@ -145,7 +145,7 @@ export default function CardTypesSection() {
         <Ionicons
           name={pushEnabled ? "notifications" : "notifications-outline"}
           size={18}
-          color={pushEnabled ? "#4ADE80" : "#CBD5E1"}
+          color={pushEnabled ? "#2EE59D" : "#CBD5E1"}
         />
         <View style={styles.pushText}>
           <Text style={styles.pushTitle}>
@@ -167,7 +167,7 @@ export default function CardTypesSection() {
       ) : (
         items.map((item) => (
           <View key={item.id} style={styles.row}>
-            <Ionicons name="card-outline" size={20} color="#7FB0FF" />
+            <Ionicons name="card-outline" size={20} color="#22D3EE" />
             <Text style={styles.rowName} numberOfLines={1}>
               {item.name}
             </Text>
@@ -179,7 +179,7 @@ export default function CardTypesSection() {
               onPress={() => abrirEditar(item)}
               accessibilityLabel={`Editar ${item.name}`}
             >
-              <Ionicons name="pencil" size={17} color="#3B82F6" />
+              <Ionicons name="pencil" size={17} color="#0891B2" />
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.iconButton, styles.deleteButton]}
@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "#3B82F6",
+    backgroundColor: "#0891B2",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -291,16 +291,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
     padding: 14,
     marginBottom: 12,
   },
   pushButtonEnabled: {
     backgroundColor: "#14532D33",
-    borderColor: "#4ADE8055",
+    borderColor: "#2EE59D55",
   },
   pushText: { flex: 1, minWidth: 0 },
   pushTitle: { color: "#F8FAFC", fontSize: 14, fontWeight: "700" },
@@ -309,7 +309,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 14,
     padding: 14,
     marginBottom: 10,
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
   modal: {
     width: "100%",
     maxWidth: ModalMaxWidth,
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 24,
     padding: 24,
   },
@@ -354,13 +354,13 @@ const styles = StyleSheet.create({
   },
   modalHint: { color: "#94A3B8", fontSize: 13, marginBottom: 12 },
   input: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     color: "#F8FAFC",
     height: 48,
     borderRadius: 12,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
   },
   dueDayInput: { marginTop: 10 },
   buttons: { flexDirection: "row", gap: 12, marginTop: 20 },
@@ -371,9 +371,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  cancel: { backgroundColor: "#334155" },
+  cancel: { backgroundColor: "#2A3445" },
   cancelText: { color: "#F8FAFC", fontWeight: "600" },
-  save: { backgroundColor: "#3B82F6" },
+  save: { backgroundColor: "#0891B2" },
   saveText: { color: "#FFFFFF", fontWeight: "bold" },
   disabled: { opacity: 0.5 },
 });
