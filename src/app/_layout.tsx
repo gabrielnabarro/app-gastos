@@ -18,6 +18,12 @@ import {
 
 export default function RootLayout() {
   useEffect(() => {
+    if (Platform.OS === "web" && typeof document !== "undefined") {
+      document.title = "Mis Gastos";
+    }
+  }, []);
+
+  useEffect(() => {
     if (Platform.OS === "web") return;
     Notifications.setNotificationHandler({
       handleNotification: async () => ({

@@ -14,6 +14,6 @@ body,
 #root {
   min-height: 100%;
   background:
-    radial-gradient(circle at 50% -20%, rgba(79, 140, 255, 0.14), transparent 36rem),
-    linear-gradient(180deg, #0b1120 0%, #0f172a 100%);
+    radial-gradient(circle at 50% -20%, rgba(79, 140, 255, 0.10), transparent 36rem),
+    linear-gradient(180deg, #0a1020 0%, #10182b 100%);
 }

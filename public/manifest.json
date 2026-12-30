@@ -1,6 +1,6 @@
 {
-  "name": "Gastos",
-  "short_name": "Gastos",
+  "name": "Mis Gastos",
+  "short_name": "Mis Gastos",
   "description": "Control de gastos, tarjetas y gastos fijos.",
   "start_url": "/",
   "scope": "/",

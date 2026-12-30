@@ -1011,7 +1011,7 @@ export default function ReportesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0F172A" },
+  container: { flex: 1, backgroundColor: "#0B1120" },
   centerAll: { justifyContent: "center", alignItems: "center" },
   desktopPage: {
     flex: 1,

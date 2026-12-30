@@ -1325,6 +1325,7 @@ export default function GastosScreen() {
         >
           <View style={styles.desktopLayout}>
             <View style={styles.desktopLeft}>
+              <Text style={styles.desktopPageTitle}>Mis Gastos</Text>
               {profileHeader}
               {summaryCard}
               {fixedCard}
@@ -1539,6 +1540,13 @@ const styles = StyleSheet.create({
     gap: 16,
     paddingHorizontal: 16,
     paddingTop: 16,
+  },
+
+  desktopPageTitle: {
+    color: "#F8FAFC",
+    fontSize: 24,
+    fontWeight: "800",
+    marginBottom: 18,
   },
 
   desktopLeft: {
