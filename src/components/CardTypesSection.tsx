@@ -1,6 +1,6 @@
 // src/components/CardTypesSection.tsx
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
     Modal,
     Pressable,
@@ -14,6 +14,11 @@ import { ModalMaxWidth } from "../constants/theme";
 import { CardType, useCardTypes } from "../hooks/useCardTypes";
 import { showAlert } from "../hooks/useVoiceExpense";
 import ModalConfirmarEliminacion from "./ModalConfirmarEliminacion";
+import {
+  disablePwaPushNotifications,
+  enablePwaPushNotifications,
+  getPwaPushSubscription,
+} from "../utils/pwaPushSubscriptions";
 
 export default function CardTypesSection() {
   const { items, available, add, rename, remove } = useCardTypes();
@@ -23,6 +28,36 @@ export default function CardTypesSection() {
   const [paymentDueDay, setPaymentDueDay] = useState("");
   const [saving, setSaving] = useState(false);
   const [toDelete, setToDelete] = useState<CardType | null>(null);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+
+  useEffect(() => {
+    getPwaPushSubscription()
+      .then((subscription) => setPushEnabled(!!subscription))
+      .catch(() => setPushEnabled(false));
+  }, []);
+
+  const togglePushNotifications = async () => {
+    if (pushBusy) return;
+    setPushBusy(true);
+    try {
+      if (pushEnabled) {
+        await disablePwaPushNotifications();
+        setPushEnabled(false);
+      } else {
+        await enablePwaPushNotifications();
+        setPushEnabled(true);
+        showAlert(
+          "Recordatorios activados",
+          "Recibirás avisos 1 día antes y el día del pago.",
+        );
+      }
+    } catch (error: any) {
+      showAlert("Notificaciones", error.message);
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const abrirNuevo = () => {
     setEditing(null);
@@ -81,6 +116,38 @@ export default function CardTypesSection() {
             Se usan al cargar gastos y para los recordatorios de pago.
           </Text>
         </View>
+
+        <TouchableOpacity
+          style={[
+            styles.pushButton,
+            pushEnabled && styles.pushButtonEnabled,
+            pushBusy && styles.disabled,
+          ]}
+          onPress={togglePushNotifications}
+          disabled={pushBusy}
+          accessibilityRole="button"
+          accessibilityLabel={
+            pushEnabled
+              ? "Desactivar recordatorios de pago"
+              : "Activar recordatorios de pago"
+          }
+        >
+          <Ionicons
+            name={pushEnabled ? "notifications" : "notifications-outline"}
+            size={18}
+            color={pushEnabled ? "#4ADE80" : "#CBD5E1"}
+          />
+          <View style={styles.flex}>
+            <Text style={styles.pushTitle}>
+              {pushEnabled
+                ? "Recordatorios activos"
+                : "Activar recordatorios de pago"}
+            </Text>
+            <Text style={styles.pushSubtitle}>
+              Aviso 1 día antes y el día del vencimiento.
+            </Text>
+          </View>
+        </TouchableOpacity>
         {available ? (
           <TouchableOpacity
             style={styles.addButton}
@@ -219,6 +286,23 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   warning: { color: "#FBBF24", fontSize: 14 },
+  pushButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "#0F172A",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#334155",
+    padding: 14,
+    marginBottom: 12,
+  },
+  pushButtonEnabled: {
+    backgroundColor: "#14532D33",
+    borderColor: "#4ADE8055",
+  },
+  pushTitle: { color: "#F8FAFC", fontSize: 14, fontWeight: "700" },
+  pushSubtitle: { color: "#94A3B8", fontSize: 12, marginTop: 2 },
   row: {
     flexDirection: "row",
     alignItems: "center",
