@@ -116,38 +116,6 @@ export default function CardTypesSection() {
             Se usan al cargar gastos y para los recordatorios de pago.
           </Text>
         </View>
-
-        <TouchableOpacity
-          style={[
-            styles.pushButton,
-            pushEnabled && styles.pushButtonEnabled,
-            pushBusy && styles.disabled,
-          ]}
-          onPress={togglePushNotifications}
-          disabled={pushBusy}
-          accessibilityRole="button"
-          accessibilityLabel={
-            pushEnabled
-              ? "Desactivar recordatorios de pago"
-              : "Activar recordatorios de pago"
-          }
-        >
-          <Ionicons
-            name={pushEnabled ? "notifications" : "notifications-outline"}
-            size={18}
-            color={pushEnabled ? "#4ADE80" : "#CBD5E1"}
-          />
-          <View style={styles.flex}>
-            <Text style={styles.pushTitle}>
-              {pushEnabled
-                ? "Recordatorios activos"
-                : "Activar recordatorios de pago"}
-            </Text>
-            <Text style={styles.pushSubtitle}>
-              Aviso 1 día antes y el día del vencimiento.
-            </Text>
-          </View>
-        </TouchableOpacity>
         {available ? (
           <TouchableOpacity
             style={styles.addButton}
@@ -158,6 +126,38 @@ export default function CardTypesSection() {
           </TouchableOpacity>
         ) : null}
       </View>
+
+      <TouchableOpacity
+        style={[
+          styles.pushButton,
+          pushEnabled && styles.pushButtonEnabled,
+          pushBusy && styles.disabled,
+        ]}
+        onPress={togglePushNotifications}
+        disabled={pushBusy}
+        accessibilityRole="button"
+        accessibilityLabel={
+          pushEnabled
+            ? "Desactivar recordatorios de pago"
+            : "Activar recordatorios de pago"
+        }
+      >
+        <Ionicons
+          name={pushEnabled ? "notifications" : "notifications-outline"}
+          size={18}
+          color={pushEnabled ? "#4ADE80" : "#CBD5E1"}
+        />
+        <View style={styles.pushText}>
+          <Text style={styles.pushTitle}>
+            {pushEnabled
+              ? "Recordatorios activos"
+              : "Activar recordatorios de pago"}
+          </Text>
+          <Text style={styles.pushSubtitle}>
+            Aviso 1 día antes y el día del vencimiento.
+          </Text>
+        </View>
+      </TouchableOpacity>
 
       {!available ? (
         <Text style={styles.warning}>
@@ -287,6 +287,7 @@ const styles = StyleSheet.create({
   },
   warning: { color: "#FBBF24", fontSize: 14 },
   pushButton: {
+    width: "100%",
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
@@ -301,6 +302,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#14532D33",
     borderColor: "#4ADE8055",
   },
+  pushText: { flex: 1, minWidth: 0 },
   pushTitle: { color: "#F8FAFC", fontSize: 14, fontWeight: "700" },
   pushSubtitle: { color: "#94A3B8", fontSize: 12, marginTop: 2 },
   row: {
@@ -312,7 +314,14 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 10,
   },
-  rowName: { flex: 1, color: "#F8FAFC", fontSize: 16, fontWeight: "600" },
+  rowName: {
+    flex: 1,
+    minWidth: 0,
+    flexShrink: 1,
+    color: "#F8FAFC",
+    fontSize: 16,
+    fontWeight: "600",
+  },
   rowDueDay: { color: "#CBD5E1", fontSize: 13, fontWeight: "600" },
   iconButton: {
     width: 36,
