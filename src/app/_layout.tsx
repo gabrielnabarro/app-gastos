@@ -1,6 +1,7 @@
 // src/app/_layout.tsx
 import { Session } from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
+import * as Notifications from "expo-notifications";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
@@ -16,6 +17,18 @@ import {
 } from "../utils/auth";
 
 export default function RootLayout() {
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+        shouldShowAlert: true,
+        shouldShowBanner: true,
+        shouldShowList: true,
+      }),
+    });
+  }, []);
   const [session, setSession] = useState<Session | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
   // true si el usuario entró desde el enlace de confirmación del correo.

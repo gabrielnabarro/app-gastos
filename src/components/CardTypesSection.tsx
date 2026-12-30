@@ -78,7 +78,7 @@ export default function CardTypesSection() {
         <View style={styles.flex}>
           <Text style={styles.title}>Tipos de tarjeta</Text>
           <Text style={styles.subtitle}>
-            Se usan al cargar gastos con tarjeta de crédito.
+            Se usan al cargar gastos y para los recordatorios de pago.
           </Text>
         </View>
         {available ? (

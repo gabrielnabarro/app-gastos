@@ -43,6 +43,7 @@
         }
       ],
       "@react-native-community/datetimepicker",
+      "expo-notifications",
       [
         "expo-audio",
         {

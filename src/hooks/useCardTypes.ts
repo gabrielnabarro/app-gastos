@@ -1,6 +1,6 @@
 // src/hooks/useCardTypes.ts
 import { useFocusEffect } from "@react-navigation/native";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { supabase } from "../../supabase";
 import { CREDIT_CARD_BRANDS } from "../constants/paymentMethods";
 
@@ -163,12 +163,15 @@ export function useCardTypes() {
     available && items.length > 0
       ? items.map((item) => item.name)
       : CREDIT_CARD_BRANDS;
-  const paymentDueDays: Record<string, number> = {};
-  items.forEach((item) => {
-    if (item.payment_due_day) {
-      paymentDueDays[item.name] = item.payment_due_day;
-    }
-  });
+  const paymentDueDays = useMemo(() => {
+    const result: Record<string, number> = {};
+    items.forEach((item) => {
+      if (item.payment_due_day) {
+        result[item.name] = item.payment_due_day;
+      }
+    });
+    return result;
+  }, [items]);
 
   return {
     items,

@@ -68,5 +68,5 @@ export function useCardPayments() {
     }
   };
 
-  return { isPaid, setPaid, available, reload: load };
+  return { isPaid, setPaid, payments, available, reload: load };
 }

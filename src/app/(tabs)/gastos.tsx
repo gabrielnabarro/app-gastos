@@ -46,6 +46,7 @@ import {
 } from "../../utils/creditCardStatements";
 import { matchesSearch } from "../../utils/expenseSearch";
 import { getMonthBounds, getMonthKey, getMonthLabel } from "../../utils/month";
+import { syncCardPaymentReminders } from "../../utils/cardPaymentReminders";
 
 // 1. IMPORTAMOS NUESTRO CUSTOM HOOK Y SUS INTERFACES
 import {
@@ -176,9 +177,15 @@ export default function GastosScreen() {
   const {
     isPaid: resumenPago,
     setPaid: marcarResumenPago,
+    payments: pagosResumen,
     available: pagosDisponibles,
     reload: recargarPagos,
   } = useCardPayments();
+
+  useEffect(() => {
+    if (Platform.OS === "web" || Object.keys(paymentDueDays).length === 0) return;
+    syncCardPaymentReminders(paymentDueDays, resumenPago).catch(() => {});
+  }, [paymentDueDays, pagosResumen]);
 
   useEffect(() => {
     AsyncStorage.getItem("ocultar_total")
