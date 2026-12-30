@@ -44,6 +44,8 @@ export interface ExportOptions {
   brandNames?: string[];
   /** Indica si el resumen de una tarjeta en un mes ya se pagó. */
   isStatementPaid?: (brand: string, month: string) => boolean;
+  monthlyChart?: { label: string; value: number }[];
+  categoryChart?: { label: string; value: number }[];
 }
 
 export function buildGastosWorkbook(
@@ -205,7 +207,47 @@ export function buildGastosWorkbook(
     colWidths: [30, 12, 18, 14],
   };
 
-  return buildXlsx([detalle, resumen]);
+  const chartRows: XlsxCell[][] = [
+    [{ v: "Gráfico de gastos", s: "title" }],
+    [{ v: "Datos de los últimos 6 meses", s: "bold" }],
+    ["Mes", "Total", "Distribución"].map((v): XlsxCell => ({ v, s: "header" })),
+  ];
+  const monthlyChart = options.monthlyChart ?? [];
+  const monthlyMax = Math.max(1, ...monthlyChart.map((item) => item.value));
+  monthlyChart.forEach((item) => {
+    const bars = Math.round((item.value / monthlyMax) * 20);
+    chartRows.push([
+      text(item.label),
+      { v: item.value, s: "money" },
+      text(bars > 0 ? "█".repeat(bars) : " "),
+    ]);
+  });
+
+  chartRows.push([], [{ v: "Distribución por categoría", s: "bold" }]);
+  chartRows.push(
+    ["Categoría", "Total", "% del total", "Distribución"].map(
+      (v): XlsxCell => ({ v, s: "header" }),
+    ),
+  );
+  const categoryChart = options.categoryChart ?? [];
+  const categoryMax = Math.max(1, ...categoryChart.map((item) => item.value));
+  categoryChart.forEach((item) => {
+    const bars = Math.round((item.value / categoryMax) * 20);
+    chartRows.push([
+      text(item.label),
+      { v: item.value, s: "money" },
+      { v: total > 0 ? item.value / total : 0, s: "percent" },
+      text(bars > 0 ? "█".repeat(bars) : " "),
+    ]);
+  });
+
+  const grafico: XlsxSheet = {
+    name: "Gráfico",
+    rows: chartRows,
+    colWidths: [22, 18, 14, 24],
+  };
+
+  return buildXlsx([detalle, resumen, grafico]);
 }
 
 /** Descarga el archivo en la web o lo comparte desde el celular. */

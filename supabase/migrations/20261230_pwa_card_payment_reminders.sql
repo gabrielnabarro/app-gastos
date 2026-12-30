@@ -53,3 +53,12 @@ create table if not exists public.card_payment_reminder_log (
 
 create unique index if not exists card_payment_reminder_log_unique_idx
   on public.card_payment_reminder_log(user_id, card_type, month, kind);
+
+alter table public.card_payment_reminder_log enable row level security;
+
+drop policy if exists "Users can view own reminder log" on public.card_payment_reminder_log;
+create policy "Users can view own reminder log"
+  on public.card_payment_reminder_log
+  for select
+  to authenticated
+  using (user_id = auth.uid());

@@ -7,9 +7,8 @@ import { showAlert } from "../utils/alert";
 
 export { showAlert };
 
-// 2. Prioridad de modelo invertida para máxima velocidad
-const GEMINI_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash"];
-const RETRYABLE_STATUS = [429, 500, 503, 504];
+// Un único modelo y una sola solicitud por intento reducen consumo y reintentos abusivos.
+const GEMINI_MODEL = "gemini-3.1-flash-lite";
 const MIN_RECORDING_MS = 1500;
 
 // 3. Compresión agresiva de audio (16000 bps) para reducir la latencia de subida
@@ -32,8 +31,6 @@ const RECORDING_OPTIONS: ExpoAudio.RecordingOptions = {
   },
   web: { mimeType: "audio/webm", bitsPerSecond: 16000 },
 };
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const toLocalISODate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
@@ -70,39 +67,18 @@ function blobToBase64(blob: Blob): Promise<string> {
 }
 
 async function callGemini(body: object) {
-  let lastError = "error desconocido";
-  for (const model of GEMINI_MODELS) {
-    for (let intento = 0; intento < 3; intento++) {
-      try {
-        const { data, error } = await supabase.functions.invoke(
-          "process-voice-expense",
-          {
-            body: {
-              model,
-              ...(body as Record<string, unknown>),
-            },
-          },
-        );
-        if (error) {
-          lastError = error.message || "error desconocido";
-          if (!RETRYABLE_STATUS.includes(error.status)) {
-            throw new Error(lastError);
-          }
-        } else {
-          if (data?.error) throw new Error(data.error);
-          return data;
-        }
-      } catch (e: any) {
-        if (e?.message?.startsWith("Gemini (")) throw e;
-        lastError = e?.message ?? lastError;
-      }
-      // 4. Reducción del ciclo de espera de red (de 800ms a 300ms base)
-      await sleep(300 * 2 ** intento);
-    }
-  }
-  throw new Error(
-    `${lastError}\n\nEl servicio de IA está saturado. Probá de nuevo en unos segundos.`,
+  const { data, error } = await supabase.functions.invoke(
+    "process-voice-expense",
+    {
+      body: {
+        model: GEMINI_MODEL,
+        ...(body as Record<string, unknown>),
+      },
+    },
   );
+  if (error) throw new Error(error.message || "No se pudo procesar el audio.");
+  if (data?.error) throw new Error(data.error);
+  return data;
 }
 
 export interface Category {

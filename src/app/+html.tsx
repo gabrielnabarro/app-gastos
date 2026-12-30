@@ -42,16 +42,16 @@ export default function Root({ children }: PropsWithChildren) {
           rel="icon"
           type="image/png"
           sizes="32x32"
-          href="/favicon-32.png?v=20261230g"
+          href="/favicon-32.png?v=20261230g2"
         />
         <link
           rel="shortcut icon"
           type="image/png"
-          href="/favicon.png?v=20261230g"
+          href="/favicon.png?v=20261230g2"
         />
-        <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261230g" />
-        <link rel="manifest" href="/manifest.json?v=20261230g" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261230g" />
+        <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261230g2" />
+        <link rel="manifest" href="/manifest.json?v=20261230g2" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261230g2" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content="Mis Gastos" />

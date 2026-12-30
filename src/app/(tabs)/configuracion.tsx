@@ -22,6 +22,7 @@ import ModalCategoria, {
 } from "../../components/ModalCategoria";
 import ModalConfirmarEliminacion from "../../components/ModalConfirmarEliminacion";
 import { DesktopMaxWidth } from "../../constants/theme";
+import { isIphonePwa } from "../../utils/ambientBackground";
 import { showAlert } from "../../hooks/useVoiceExpense";
 
 interface Category {
@@ -43,6 +44,7 @@ const normalizeCategoryName = (name: string) =>
 export default function ConfiguracionScreen() {
   const { width } = useWindowDimensions();
   const isDesktopLayout = Platform.OS === "web" && width >= 900;
+  const iphonePwa = isIphonePwa();
   const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState<Category[]>([]);
   const [accountName, setAccountName] = useState("");
@@ -59,6 +61,7 @@ export default function ConfiguracionScreen() {
     null,
   );
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [logoutModalVisible, setLogoutModalVisible] = useState(false);
 
   const cargarConfiguracion = useCallback(async () => {
     try {
@@ -142,8 +145,13 @@ export default function ConfiguracionScreen() {
   );
 
   const cerrarSesion = async () => {
+    setLogoutModalVisible(false);
     await supabase.auth.signOut();
     router.replace("/login");
+  };
+
+  const pedirConfirmacionCerrarSesion = () => {
+    setLogoutModalVisible(true);
   };
 
   const abrirNuevaCategoria = () => {
@@ -334,7 +342,9 @@ export default function ConfiguracionScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView
+      style={[styles.container, iphonePwa && styles.ambientContainer]}
+    >
       {isDesktopLayout ? (
         <View style={styles.desktopLayout}>
           <View style={styles.desktopProfile}>
@@ -362,7 +372,7 @@ export default function ConfiguracionScreen() {
             </View>
             <TouchableOpacity
               style={styles.logoutButton}
-              onPress={cerrarSesion}
+              onPress={pedirConfirmacionCerrarSesion}
             >
               <Ionicons name="log-out-outline" size={20} color="#EF4444" />
               <Text style={styles.logoutText}>Cerrar sesión</Text>
@@ -507,7 +517,7 @@ export default function ConfiguracionScreen() {
           ListFooterComponent={
             <TouchableOpacity
               style={styles.logoutButton}
-              onPress={cerrarSesion}
+              onPress={pedirConfirmacionCerrarSesion}
             >
               <Ionicons name="log-out-outline" size={20} color="#EF4444" />
               <Text style={styles.logoutText}>Cerrar sesión</Text>
@@ -540,21 +550,33 @@ export default function ConfiguracionScreen() {
             : "¿Deseás eliminar esta categoría?"
         }
       />
+
+      <ModalConfirmarEliminacion
+        visible={logoutModalVisible}
+        onClose={() => setLogoutModalVisible(false)}
+        onConfirm={cerrarSesion}
+        title="Cerrar sesión"
+        message="¿Deseás cerrar tu sesión en Mis Gastos?"
+        confirmLabel="Cerrar sesión"
+        cancelLabel="Cancelar"
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#111724" },
+  ambientContainer: { backgroundColor: "transparent" },
   center: { justifyContent: "center", alignItems: "center" },
   desktopLayout: {
     flex: 1,
     width: "100%",
-    maxWidth: 980,
+    maxWidth: "100%",
     alignSelf: "center",
     flexDirection: "row",
     gap: 16,
-    padding: 16,
+    paddingHorizontal: 24,
+    paddingVertical: 16,
   },
   desktopProfile: {
     flex: 0.75,

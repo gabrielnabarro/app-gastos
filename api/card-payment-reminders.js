@@ -5,10 +5,16 @@ const VAPID_SUBJECT =
   process.env.VAPID_SUBJECT || "mailto:admin@example.com";
 
 module.exports = async function handler(request, response) {
-  if (
-    process.env.CRON_SECRET &&
-    request.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`
-  ) {
+  if (request.method !== "POST") {
+    return response.status(405).json({ error: "Method not allowed" });
+  }
+
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    return response.status(500).json({ error: "Cron secret is not configured" });
+  }
+
+  if (request.headers.authorization !== `Bearer ${cronSecret}`) {
     return response.status(401).json({ error: "Unauthorized" });
   }
 

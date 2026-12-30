@@ -28,6 +28,7 @@ interface FixedExpensesCardProps {
   onOpenDetail: (transactionId: string) => void;
   onTogglePaid: (transactionId: string, paid: boolean) => void;
   onManage: () => void;
+  initialExpanded?: boolean;
 }
 
 const money = (n: number) =>
@@ -42,13 +43,14 @@ export default function FixedExpensesCard({
   onOpenDetail,
   onTogglePaid,
   onManage,
+  initialExpanded,
 }: FixedExpensesCardProps) {
   const sinCargar = items.filter((item) => item.loadedAmount === null).length;
   const porPagar = items.filter(
     (item) => item.loadedAmount !== null && !item.paid,
   ).length;
   const [abierto, setAbierto] = useState<boolean | null>(null);
-  const expandido = abierto ?? sinCargar + porPagar > 0;
+  const expandido = abierto ?? (initialExpanded ?? sinCargar + porPagar > 0);
 
   if (items.length === 0) {
     return (
