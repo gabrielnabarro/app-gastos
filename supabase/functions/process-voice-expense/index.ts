@@ -1,11 +1,34 @@
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+const getCorsHeaders = (origin: string | null) => {
+  const configured = (Deno.env.get("ALLOWED_APP_ORIGIN") || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const allowedOrigins = new Set([
+    ...configured,
+    "https://app-gastos-five-sigma.vercel.app",
+    "http://localhost:8081",
+    "http://localhost:19006",
+  ]);
+  return {
+    "Access-Control-Allow-Origin":
+      origin && allowedOrigins.has(origin) ? origin : "null",
+    "Vary": "Origin",
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+  };
 };
 
 Deno.serve(async (request) => {
+  const origin = request.headers.get("Origin");
+  const corsHeaders = getCorsHeaders(origin);
+  if (origin && corsHeaders["Access-Control-Allow-Origin"] === "null") {
+    return new Response(JSON.stringify({ error: "Origen no permitido" }), {
+      status: 403,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
   if (request.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -62,6 +85,59 @@ Deno.serve(async (request) => {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
+  }
+
+  const contentLength = Number(request.headers.get("Content-Length") || "0");
+  if (contentLength > 1024 * 1024) {
+    return new Response(JSON.stringify({ error: "Solicitud demasiado grande" }), {
+      status: 413,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  const user = await userResponse.json();
+  if (!user?.id) {
+    return new Response(JSON.stringify({ error: "Sesión inválida" }), {
+      status: 401,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  const quotaResponse = await fetch(
+    `${supabaseUrl}/rest/v1/rpc/consume_voice_quota`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        apikey: supabaseAnonKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ p_user_id: user.id }),
+    },
+  );
+
+  if (!quotaResponse.ok) {
+    return new Response(JSON.stringify({ error: "No se pudo validar la cuota" }), {
+      status: 503,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  const quotaAllowed = await quotaResponse.json();
+  if (quotaAllowed !== true) {
+    return new Response(
+      JSON.stringify({
+        error: "Alcanzaste el límite de voz. Esperá un momento antes de intentar nuevamente.",
+      }),
+      {
+        status: 429,
+        headers: {
+          ...corsHeaders,
+          "Content-Type": "application/json",
+          "Retry-After": "3600",
+        },
+      },
+    );
   }
 
   let body: {
