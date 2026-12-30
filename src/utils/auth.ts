@@ -1,4 +1,3 @@
-// src/utils/auth.ts
 import * as Linking from "expo-linking";
 import { Platform } from "react-native";
 import { supabase } from "../../supabase";
@@ -10,7 +9,6 @@ export interface AuthUrlParams {
   type: string | null;
 }
 
-/** Extrae tokens o código OAuth/recovery desde la query o el hash de una URL. */
 export function extractAuthParams(url: string): AuthUrlParams {
   const hashIndex = url.indexOf("#");
   const queryIndex = url.indexOf("?");
@@ -39,7 +37,6 @@ export interface AuthUrlError {
   description: string;
 }
 
-/** Si Supabase/Google volvió con un error (en la query o el hash de la URL), lo devuelve. */
 export function extractAuthError(url: string): AuthUrlError | null {
   const hashIndex = url.indexOf("#");
   const queryIndex = url.indexOf("?");
@@ -62,7 +59,6 @@ export function extractAuthError(url: string): AuthUrlError | null {
   };
 }
 
-/** URL a la que vuelve la app después de iniciar sesión o confirmar el correo. */
 export function getAuthRedirectUrl(): string | undefined {
   if (Platform.OS === "web") {
     return typeof window !== "undefined" ? window.location.origin : undefined;
@@ -70,7 +66,6 @@ export function getAuthRedirectUrl(): string | undefined {
   return Linking.createURL("/");
 }
 
-/** En web, true si el usuario llegó desde el enlace de confirmación de su correo. */
 export function isWebSignupConfirmationUrl(): boolean {
   if (Platform.OS !== "web" || typeof window === "undefined") return false;
   const { hash, search } = window.location;
@@ -80,7 +75,6 @@ export function isWebSignupConfirmationUrl(): boolean {
   );
 }
 
-/** Detecta en web si la URL actual corresponde a un enlace de recuperación de contraseña. */
 export function isWebRecoveryUrl(): boolean {
   if (Platform.OS !== "web" || typeof window === "undefined") return false;
   const { type } = extractAuthParams(window.location.href);
@@ -91,10 +85,6 @@ export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
-/**
- * Consulta la función RPC `check_email_exists` en Supabase para saber si el correo
- * está registrado en `auth.users`. Retorna `null` si la función no existe o falló la consulta.
- */
 export async function checkEmailExists(
   email: string,
 ): Promise<{ exists: boolean | null; errorCode?: string }> {
@@ -110,7 +100,6 @@ export async function checkEmailExists(
   return { exists: Boolean(data) };
 }
 
-/** Traduce errores comunes de Supabase Auth a mensajes claros en español. */
 export function mapAuthError(
   error: any,
   context: "login" | "recovery" | "google" | "signup",

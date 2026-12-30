@@ -1,5 +1,3 @@
-// src/utils/xlsxWriter.ts
-// Generador mínimo de archivos .xlsx (Excel) sin dependencias: arma el ZIP a mano.
 
 export type XlsxStyle =
   | "default"
@@ -16,21 +14,17 @@ export type XlsxStyle =
   | "percent";
 
 export interface XlsxCell {
-  /** Texto, número, o null para una celda vacía. Las fechas se pasan como número de serie de Excel. */
-  v: string | number | null;
+    v: string | number | null;
   s?: XlsxStyle;
-  /** Fórmula opcional (sin "="). `v` se guarda como valor calculado. */
-  f?: string;
+    f?: string;
 }
 
 export interface XlsxSheet {
   name: string;
   rows: XlsxCell[][];
   colWidths?: number[];
-  /** Congela las primeras N filas (encabezado). */
-  freezeRows?: number;
-  /** Rango del filtro automático, por ejemplo "A1:K20". */
-  autoFilter?: string;
+    freezeRows?: number;
+    autoFilter?: string;
 }
 
 const STYLE_INDEX: Record<XlsxStyle, number> = {
@@ -68,7 +62,6 @@ const columnName = (index: number) => {
   return name;
 };
 
-/** Número de serie de Excel para una fecha "YYYY-MM-DD". */
 export const excelDateSerial = (isoDate: string) => {
   const [y, m, d] = isoDate.split("-").map(Number);
   return Math.round(
@@ -184,7 +177,6 @@ const safeSheetName = (name: string, used: Set<string>) => {
   return candidate;
 };
 
-// ---------- ZIP (sin compresión) ----------
 
 const utf8 = (text: string) => {
   const bytes: number[] = [];
@@ -238,7 +230,6 @@ const zip = (files: { name: string; data: Uint8Array }[]) => {
   const chunks: Uint8Array[] = [];
   const central: Uint8Array[] = [];
   let offset = 0;
-  // Fecha fija (1/1/2026) para que el archivo sea reproducible.
   const dosTime = 0;
   const dosDate = ((2026 - 1980) << 9) | (1 << 5) | 1;
 
@@ -316,7 +307,6 @@ const zip = (files: { name: string; data: Uint8Array }[]) => {
   return out;
 };
 
-/** Arma el archivo .xlsx con las hojas indicadas. */
 export function buildXlsx(sheets: XlsxSheet[]): Uint8Array {
   const used = new Set<string>();
   const names = sheets.map((sheet) => safeSheetName(sheet.name, used));
@@ -388,7 +378,6 @@ export function buildXlsx(sheets: XlsxSheet[]): Uint8Array {
 
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-/** Base64 de los bytes (para guardar el archivo en el celular). */
 export function bytesToBase64(bytes: Uint8Array) {
   let out = "";
   for (let i = 0; i < bytes.length; i += 3) {

@@ -1,4 +1,3 @@
-// src/components/ModalNuevoGasto.tsx
 import DateTimePicker from "@react-native-community/datetimepicker";
 import {
   Keyboard,
@@ -50,9 +49,7 @@ interface ModalNuevoGastoProps {
   setPaymentMethod: (id: string) => void;
   installments: number;
   setInstallments: (cuotas: number) => void;
-  /** Tipos de tarjeta disponibles (por defecto VISA y American Express). */
   cardBrands?: string[];
-  /** Si viene definido, el gasto es un gasto fijo: descripción y categoría quedan fijas. */
   fixedLabel?: string;
   fixedCategoryLabel?: string;
   showCardFields?: boolean;

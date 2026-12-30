@@ -1,4 +1,3 @@
-// src/components/CreditCardSummary.tsx
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -14,15 +13,12 @@ import ModalDetalleTarjeta from "./ModalDetalleTarjeta";
 
 interface CreditCardSummaryProps {
   statements: CreditStatements;
-  /** Mes tomado como "actual" (YYYY-MM). */
   baseMonthKey: string;
   title?: string;
-  /** Compras para poder ver la lista de pagos de cada mes. */
   transactions?: CreditEntryTx[];
   brandNames?: string[];
   paymentDueDays?: Record<string, number>;
   isPaid?: (brand: string, month: string) => boolean;
-  /** Si es undefined (falta la migración) no se muestran los botones de pago. */
   onTogglePaid?: (brand: string, month: string, paid: boolean) => Promise<void>;
   initialExpanded?: boolean;
 }

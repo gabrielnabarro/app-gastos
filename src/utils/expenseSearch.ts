@@ -1,4 +1,3 @@
-// src/utils/expenseSearch.ts
 import {
     CREDIT_METHOD_ID,
     getPaymentMethodId,
@@ -33,7 +32,6 @@ export interface SearchableExpense {
   fixed_expense_id?: string | null;
 }
 
-/** Minúsculas y sin tildes, para comparar texto. */
 export const normalizeText = (text: string) =>
   text
     .normalize("NFD")
@@ -47,7 +45,6 @@ const monthWords = (key: string) => {
   return `${key} ${name} ${name.slice(0, 3)} ${year}`;
 };
 
-/** Todo el texto por el que se puede encontrar un gasto. */
 export function buildSearchText(gasto: SearchableExpense): string {
   const monto = Number(gasto.amount);
   const medioId = getPaymentMethodId(gasto);
@@ -57,7 +54,6 @@ export function buildSearchText(gasto: SearchableExpense): string {
     getPaymentMethodName(medioId),
     gasto.card_brand ?? "",
     /american/i.test(gasto.card_brand ?? "") ? "amex" : "",
-    // monto en distintos formatos
     String(gasto.amount),
     String(gasto.amount).replace(".", ","),
     monto.toLocaleString("es-AR", { maximumFractionDigits: 2 }),
@@ -66,7 +62,6 @@ export function buildSearchText(gasto: SearchableExpense): string {
       maximumFractionDigits: 2,
     }),
     String(Math.round(monto)),
-    // fecha del gasto
     gasto.date,
     monthWords(gasto.date.slice(0, 7)),
   ];
@@ -93,7 +88,6 @@ export function buildSearchText(gasto: SearchableExpense): string {
   return normalizeText(partes.join(" | "));
 }
 
-/** Todas las palabras escritas tienen que aparecer en alguna parte del gasto. */
 export function matchesSearch(gasto: SearchableExpense, query: string) {
   const palabras = normalizeText(query).split(/\s+/).filter(Boolean);
   if (palabras.length === 0) return true;

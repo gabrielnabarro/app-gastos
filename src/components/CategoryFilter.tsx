@@ -1,4 +1,3 @@
-// src/components/CategoryFilter.tsx
 import { useRef, useState } from "react";
 import {
     Modal,
@@ -23,18 +22,13 @@ export interface CategoryOption {
 
 interface CategoryFilterProps {
   categorias: CategoryOption[];
-  /** Cantidad de gastos por category_id (para mostrar al costado). */
   counts: Record<string, number>;
   selectedIds: string[];
   onChange: (ids: string[]) => void;
-  /** true: desplegable anclado al botón (web/tablet). false: bottom sheet (celular). */
   wide: boolean;
-  /** Estilos extra para el botón (por ejemplo, otro color de fondo). */
   style?: StyleProp<ViewStyle>;
-  /** Texto del botón y título del panel (por defecto "Categorías"). */
   label?: string;
   searchPlaceholder?: string;
-  /** Muestra el buscador dentro del panel. Por defecto, según el tamaño de la lista. */
   searchable?: boolean;
 }
 
@@ -74,7 +68,6 @@ export default function CategoryFilter({
 
   const cerrar = () => setOpen(false);
 
-  // En el desplegable (wide) el filtro se aplica en vivo; en el sheet, con "Aplicar".
   const actualizar = (ids: string[]) => {
     setDraft(ids);
     if (wide) onChange(ids);
@@ -237,7 +230,6 @@ interface CategoryChipsProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Chips de las categorías activas, con ✕ para quitar cada una. */
 export function CategoryChips({
   categorias,
   selectedIds,

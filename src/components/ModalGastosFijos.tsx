@@ -1,4 +1,3 @@
-// src/components/ModalGastosFijos.tsx
 import { useState } from "react";
 import {
     Modal,

@@ -1,4 +1,3 @@
-// src/components/FixedExpensesCard.tsx
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -7,9 +6,7 @@ export interface FixedExpenseItem {
   id: string;
   description: string;
   categoryLabel: string;
-  /** Monto cargado en el mes elegido (null si todavía no se cargó). */
   loadedAmount: number | null;
-  /** Id del gasto cargado, para poder marcarlo como pagado. */
   transactionId: string | null;
   paid: boolean;
 }

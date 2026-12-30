@@ -1,4 +1,3 @@
-// src/utils/paymentStatus.ts
 import {
   CREDIT_CARD_BRANDS,
   CREDIT_METHOD_ID,
@@ -22,12 +21,6 @@ export interface PaymentStatus {
 
 type StatusTx = CreditTx & { is_paid?: boolean | null };
 
-/**
- * Estado de pago de un gasto.
- * - Tarjeta de crédito: depende de si se pagó el resumen de la tarjeta en el mes en que
- *   vence cada cuota (el mes de pago), no del tilde del gasto.
- * - Otros medios: usa el tilde "pagado" del gasto.
- */
 export function getPaymentStatus(
   gasto: StatusTx,
   isStatementPaid: (brand: string, month: string) => boolean,

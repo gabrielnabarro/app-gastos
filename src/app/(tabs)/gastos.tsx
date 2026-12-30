@@ -1,4 +1,3 @@
-// src/app/(tabs)/gastos.tsx
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
@@ -52,14 +51,12 @@ import { matchesSearch } from "../../utils/expenseSearch";
 import { getMonthBounds, getMonthKey, getMonthLabel } from "../../utils/month";
 import { isIphonePwa } from "../../utils/ambientBackground";
 
-// 1. IMPORTAMOS NUESTRO CUSTOM HOOK Y SUS INTERFACES
 import {
   Category,
   showAlert,
   useVoiceExpense,
 } from "../../hooks/useVoiceExpense";
 
-// Más reciente primero: por fecha y, a igual fecha, el último cargado arriba.
 const ordenarRecientes = (
   a: { date: string; created_at?: string },
   b: { date: string; created_at?: string },
@@ -91,8 +88,6 @@ interface Transaction {
   categories: { name: string; icon: string };
 }
 
-// Colores bien distintos entre sí (tonos separados) para que las categorías
-// se distingan en la torta y en la leyenda.
 const COLORS = [
   "#19C8E6",
   "#FF8A14",
@@ -123,7 +118,6 @@ const normalizeCategoryName = (name: string) =>
 
 export default function GastosScreen() {
   const { width } = useWindowDimensions();
-  // En escritorio ubicamos los FAB fuera de la columna centrada (60px botón + 16px margen)
   const fabRightOffset =
     width >= 900
       ? 24
@@ -150,7 +144,6 @@ export default function GastosScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [categoriasFiltroIds, setCategoriasFiltroIds] = useState<string[]>([]);
   const [mediosFiltroIds, setMediosFiltroIds] = useState<string[]>([]);
-  // Historial: gastos de meses anteriores (se muestran en secciones desplegables)
   const [historial, setHistorial] = useState<Transaction[]>([]);
   const [mesesAbiertos, setMesesAbiertos] = useState<string[]>([]);
   const [mesActualAbierto, setMesActualAbierto] = useState(true);
@@ -290,12 +283,10 @@ export default function GastosScreen() {
       return !actual;
     });
   };
-  // "Tarjeta" ahora es un medio de pago, no una categoría.
   const categoriasFormulario = categorias.filter(
     (categoria) => !isCardCategory(categoria.name),
   );
 
-  // 2. INICIALIZAMOS LA LÓGICA DE AUDIO E IA INYECTANDO LAS CATEGORÍAS
   const {
     isRecordingUI,
     isProcessingVoice,
@@ -338,7 +329,6 @@ export default function GastosScreen() {
       .eq("user_id", userId)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true });
-    // Si la tabla todavía no existe (falta correr la migración) no rompemos la pantalla.
     setFixedExpenses(error ? [] : data || []);
   }, []);
 
@@ -487,11 +477,9 @@ export default function GastosScreen() {
     }, [cargarDatosIniciales]),
   );
 
-  // 3. FUNCIÓN PUENTE: Maneja el resultado del Hook y actualiza la UI
   const handleStopRecording = async () => {
     const result = await stopRecordingAndProcess();
 
-    // Si Gemini devuelve datos válidos, rellenamos el formulario y abrimos el modal
     if (result) {
       setDescription(result.description);
       setAmount(result.amount);
@@ -538,7 +526,6 @@ export default function GastosScreen() {
       return;
     }
 
-    // En web soporta tanto clic para iniciar/detener como mantener presionado >= 1.5s
     if (isRecordingUI && Date.now() - webPressDownAt.current >= 1500) {
       handleStopRecording();
     }
@@ -622,7 +609,6 @@ export default function GastosScreen() {
         payment_method: paymentMethod || null,
         installments: showCardFields ? installments : 1,
         fixed_expense_id: fixedExpenseSeleccionado?.id ?? null,
-        // Los gastos fijos se cargan al llegar la factura: quedan pendientes de pago.
         is_paid: fixedExpenseSeleccionado ? false : true,
         card_brand: showCardFields ? cardBrand || null : null,
         payment_due_month: showCardFields ? paymentDueMonth || null : null,
@@ -703,7 +689,6 @@ export default function GastosScreen() {
     setDescription(gastoSeleccionado.description);
     setAmount(String(gastoSeleccionado.amount));
     setDate(new Date(`${gastoSeleccionado.date}T00:00:00`));
-    // Los gastos viejos de la categoría "Tarjeta" deben elegir una categoría real.
     setSelectedCategoryId(
       isCardCategory(gastoSeleccionado.categories?.name || "")
         ? ""
@@ -747,28 +732,24 @@ export default function GastosScreen() {
     setMediosFiltroIds([]);
   };
 
-  // Cantidad de gastos por categoría (se muestra en el desplegable).
   const conteoPorCategoria: Record<string, number> = {};
   listaGastos.forEach((gasto) => {
     const id = gasto.category_id ?? "";
     conteoPorCategoria[id] = (conteoPorCategoria[id] || 0) + 1;
   });
 
-  // Cantidad de gastos por medio de pago.
   const conteoPorMedio: Record<string, number> = {};
   listaGastos.forEach((gasto) => {
     const id = getPaymentMethodId(gasto);
     conteoPorMedio[id] = (conteoPorMedio[id] || 0) + 1;
   });
 
-  // Resumen de tarjetas de crédito: siempre del mes actual (VISA y American Express).
   const resumenTarjetas = buildCreditStatements(
     [...listaGastos, ...gastosFuturos, ...historial],
     mesActualKey,
     tiposTarjeta,
   );
 
-  // Gastos fijos: se pueden cargar para el mes actual y para el siguiente.
   const mesSiguienteKey = mesActualKey ? addMonthsToKey(mesActualKey, 1) : "";
   const mesFijosKey = fixedMonthKey || mesActualKey;
   const mesesFijos = [mesActualKey, mesSiguienteKey]
@@ -778,7 +759,6 @@ export default function GastosScreen() {
       return { key, label: label.charAt(0).toUpperCase() + label.slice(1) };
     });
 
-  // Actualiza un gasto en las listas locales (mes actual, anteriores o siguientes).
   const colocarGasto = (gasto: Transaction) => {
     const mes = gasto.date.slice(0, 7);
     const sinEste = (lista: Transaction[]) =>
@@ -815,7 +795,6 @@ export default function GastosScreen() {
     }
   };
 
-  // Gastos fijos del mes y su estado (cargado / pendiente).
   const fixedItems: FixedExpenseItem[] = fixedExpenses.map((fijo) => {
     const cargados = [...listaGastos, ...gastosFuturos, ...historial].filter(
       (gasto) =>
@@ -1057,7 +1036,6 @@ export default function GastosScreen() {
     />
   );
 
-  // Actualizar: en la web recarga la app completa; en el celular vuelve a pedir los datos.
   const actualizarApp = async () => {
     if (actualizando) return;
     if (Platform.OS === "web" && typeof window !== "undefined") {
@@ -1076,7 +1054,6 @@ export default function GastosScreen() {
     }
   };
 
-  // Variación contra el mes anterior (con los mismos filtros): positivo = gasté menos.
   const mesAnteriorKey = mesActualKey ? addMonthsToKey(mesActualKey, -1) : "";
   const gastosMesAnterior = historial.filter(
     (gasto) => gasto.date.slice(0, 7) === mesAnteriorKey,
@@ -1419,7 +1396,6 @@ export default function GastosScreen() {
       prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key],
     );
 
-  // Meses anteriores agrupados; respetan la búsqueda y el filtro de categorías.
   const mesesHistorial = (() => {
     const grupos: Record<string, Transaction[]> = {};
     [...gastosFuturos, ...historial]
@@ -1791,7 +1767,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
 
-  // HEADER
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -1851,7 +1826,6 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
 
-  // TARJETA DE RESUMEN
   summaryCard: {
     borderRadius: 22,
     padding: 16,
@@ -1940,7 +1914,6 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
 
-  // GRÁFICO
   chartContainer: {
     backgroundColor: "#171E2B",
     borderRadius: 24,
@@ -2063,7 +2036,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
 
-  // BUSCADOR Y FILTROS
   searchInput: {
     backgroundColor: "#171E2B",
     color: "#F8FAFC",
@@ -2104,7 +2076,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
 
-  // RESUMEN DE TARJETAS
   cardSummary: {
     backgroundColor: "#171E2B",
     borderRadius: 18,
@@ -2163,7 +2134,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  // TÍTULOS Y TRANSACCIONES
   sectionTitle: {
     fontSize: 20,
     fontWeight: "700",
@@ -2230,7 +2200,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     flex: 1,
-    // Permite que el texto se achique o se corte en vez de empujar el monto fuera de la tarjeta.
     minWidth: 0,
   },
 
@@ -2282,7 +2251,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
-  // BOTONES FLOTANTES
   fabContainer: {
     position: "absolute",
     bottom: 24,
@@ -2356,7 +2324,6 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
 
-  // MODALES
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.7)",
@@ -2487,7 +2454,6 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
   },
 
-  // DETALLE DEL GASTO
   detailBox: {
     backgroundColor: "#0B1019",
     borderRadius: 16,

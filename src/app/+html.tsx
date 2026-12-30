@@ -1,7 +1,6 @@
 import { ScrollViewStyleReset } from "expo-router/html";
 import type { PropsWithChildren } from "react";
 
-// Fondo del color de la app y pantalla completa, sin franjas alrededor.
 const globalCss = `
 html, body {
   width: 100%;
@@ -12,7 +11,6 @@ html, body {
   overscroll-behavior: none;
 }
 body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-/* La app ocupa toda la pantalla (también bajo el indicador de inicio del iPhone). */
 #root {
   position: fixed;
   top: 0;

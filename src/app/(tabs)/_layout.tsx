@@ -7,7 +7,6 @@ import { Palette, WideContentMaxWidth } from "../../constants/theme";
 
 export default function TabsLayout() {
   const isWeb = Platform.OS === "web";
-  // Deja lugar para la barra inferior del celular (indicador de inicio / barra de Safari).
   const insets = useSafeAreaInsets();
 
   const { width } = useWindowDimensions();
@@ -32,7 +31,6 @@ export default function TabsLayout() {
           borderTopColor: Palette.border,
           borderTopWidth: 1,
 
-          // Alto compacto: la pestaña (ícono + texto) más la zona segura del celular.
           height: (isWeb ? 56 : 49) + insets.bottom,
           paddingTop: 0,
           paddingBottom: insets.bottom,

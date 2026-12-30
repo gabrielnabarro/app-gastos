@@ -1,4 +1,3 @@
-// src/utils/exportGastos.ts
 import { Platform, Share } from "react-native";
 import {
   CREDIT_METHOD_ID,
@@ -38,11 +37,8 @@ const capitalize = (text: string) =>
 
 const text = (v: string | null): XlsxCell => ({ v, s: "text" });
 
-/** Arma el Excel con el detalle de cada gasto y una hoja de resumen. */
 export interface ExportOptions {
-  /** Tipos de tarjeta vigentes (para ubicar cada compra en su tarjeta). */
   brandNames?: string[];
-  /** Indica si el resumen de una tarjeta en un mes ya se pagó. */
   isStatementPaid?: (brand: string, month: string) => boolean;
   monthlyChart?: { label: string; value: number }[];
   categoryChart?: { label: string; value: number }[];
@@ -61,7 +57,6 @@ export function buildGastosWorkbook(
   );
   const mesLabel = capitalize(getMonthLabel(monthKey));
 
-  // ----- Hoja 1: detalle -----
   const header = [
     "Fecha",
     "Descripción",
@@ -137,7 +132,6 @@ export function buildGastosWorkbook(
     autoFilter: filas.length > 0 ? `A1:K${ultimaFila}` : undefined,
   };
 
-  // ----- Hoja 2: resumen -----
   const agrupar = (clave: (g: ExportableExpense) => string) => {
     const mapa: Record<string, { cantidad: number; total: number }> = {};
     ordenados.forEach((g) => {
@@ -250,7 +244,6 @@ export function buildGastosWorkbook(
   return buildXlsx([detalle, resumen, grafico]);
 }
 
-/** Descarga el archivo en la web o lo comparte desde el celular. */
 export async function guardarXlsx(bytes: Uint8Array, filename: string) {
   if (Platform.OS === "web") {
     const g: any = globalThis;
@@ -260,7 +253,6 @@ export async function guardarXlsx(bytes: Uint8Array, filename: string) {
       /iPhone|iPad|iPod|Android/i.test(nav?.userAgent ?? "") ||
       (nav?.maxTouchPoints > 1 && /Mac/i.test(nav?.platform ?? ""));
 
-    // En el celular se abre el menú de compartir para guardarlo en Archivos / Drive.
     if (esCelular && typeof g.File === "function" && nav?.canShare) {
       const archivo = new g.File([blob], filename, { type: XLSX_MIME });
       if (nav.canShare({ files: [archivo] })) {
@@ -284,7 +276,6 @@ export async function guardarXlsx(bytes: Uint8Array, filename: string) {
     return;
   }
 
-  // Celular (app nativa): se guarda en la caché y se abre el menú de compartir (iOS).
   const FileSystem = require("expo-file-system");
   const uri = `${FileSystem.cacheDirectory}${filename}`;
   await FileSystem.writeAsStringAsync(uri, bytesToBase64(bytes), {

@@ -1,4 +1,3 @@
-// src/components/AppAlertModal.tsx
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
 import {

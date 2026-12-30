@@ -1,4 +1,3 @@
-// src/app/login.tsx
 import { Ionicons } from "@expo/vector-icons";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
@@ -119,7 +118,6 @@ export default function LoginScreen() {
     setShowPassword(false);
   };
 
-  // Crear cuenta con correo y contraseña (sin Google).
   const handleSignUp = async () => {
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !isValidEmail(trimmedEmail)) {
@@ -156,7 +154,6 @@ export default function LoginScreen() {
       });
       if (error) throw error;
 
-      // Supabase no devuelve error si el correo ya existe: responde con identities vacías.
       if (data.user && (data.user.identities?.length ?? 0) === 0) {
         const mapped = mapAuthError(
           { message: "User already registered" },
@@ -166,7 +163,6 @@ export default function LoginScreen() {
         return;
       }
 
-      // Si el servidor no pide confirmar el correo, la sesión ya está activa.
       if (data.session) {
         router.replace("/(tabs)/gastos");
         return;
@@ -300,7 +296,6 @@ export default function LoginScreen() {
 
     setSendingReset(true);
     try {
-      // Validamos antes de invocar resetPasswordForEmail porque Supabase responde 200 aunque no exista
       const { exists } = await checkEmailExists(trimmedEmail);
 
       if (exists === false) {

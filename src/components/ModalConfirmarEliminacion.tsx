@@ -1,4 +1,3 @@
-// src/components/ModalConfirmarEliminacion.tsx
 import {
     Modal,
     StyleSheet,

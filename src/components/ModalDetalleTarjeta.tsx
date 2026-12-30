@@ -1,4 +1,3 @@
-// src/components/ModalDetalleTarjeta.tsx
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import {

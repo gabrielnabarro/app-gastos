@@ -1,4 +1,3 @@
-// src/hooks/useCardTypes.ts
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useMemo, useState } from "react";
 import { supabase } from "../../supabase";
@@ -13,10 +12,6 @@ export interface CardType {
 
 const normalizar = (name: string) => name.trim().toLowerCase();
 
-/**
- * Tipos de tarjeta de crédito del usuario (VISA, American Express, etc.).
- * Si todavía no existe la tabla `card_types`, usa los tipos por defecto.
- */
 export function useCardTypes() {
   const [items, setItems] = useState<CardType[]>([]);
   const [loading, setLoading] = useState(true);
@@ -106,7 +101,6 @@ export function useCardTypes() {
     setItems((prev) => [...prev, data]);
   };
 
-  /** Renombra el tipo y actualiza los gastos que ya lo usaban. */
   const rename = async (
     id: string,
     name: string,
@@ -134,7 +128,6 @@ export function useCardTypes() {
         .eq("user_id", user.id)
         .eq("card_brand", actual.name);
       if (gastosError) throw gastosError;
-      // Mantiene los pagos de resúmenes ya marcados (si la tabla existe).
       await supabase
         .from("card_statement_payments")
         .update({ card_type: limpio })

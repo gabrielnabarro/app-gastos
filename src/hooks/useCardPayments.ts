@@ -1,11 +1,9 @@
-// src/hooks/useCardPayments.ts
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useState } from "react";
 import { supabase } from "../../supabase";
 
 const keyOf = (brand: string, month: string) => `${brand}|${month}`;
 
-/** Resúmenes de tarjeta marcados como pagos (por tarjeta y mes). */
 export function useCardPayments() {
   const [payments, setPayments] = useState<Record<string, boolean>>({});
   const [available, setAvailable] = useState(true);
@@ -19,7 +17,6 @@ export function useCardPayments() {
       .from("card_statement_payments")
       .select("card_type, month, paid")
       .eq("user_id", user.id);
-    // Si la tabla todavía no existe (falta correr la migración), se ocultan los botones.
     if (error) {
       setAvailable(false);
       return;

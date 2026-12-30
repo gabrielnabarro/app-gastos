@@ -1,4 +1,3 @@
-// src/app/index.tsx
 import { Redirect } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
@@ -36,7 +35,6 @@ export default function IndexScreen() {
     return <Redirect href="/reset-password" />;
   }
 
-  // Si no hay sesión, redirige al login; si la hay, va a las pestañas
   if (!session) {
     return <Redirect href="/login" />;
   }

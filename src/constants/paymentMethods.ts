@@ -1,4 +1,3 @@
-// src/constants/paymentMethods.ts
 export interface PaymentMethodOption {
   id: string;
   name: string;
@@ -15,13 +14,8 @@ export const PAYMENT_METHODS: PaymentMethodOption[] = [
   { id: "modo", name: "Modo", icon: "🟣" },
 ];
 
-// Subcategorías de "Tarjeta Crédito".
 export const CREDIT_CARD_BRANDS = ["VISA", "American Express"];
 
-/**
- * Medio de pago de un gasto. Los gastos viejos que tienen tipo de tarjeta pero
- * no tienen medio de pago guardado se consideran "Tarjeta Crédito".
- */
 export const getPaymentMethodId = (gasto: {
   payment_method?: string | null;
   card_brand?: string | null;

@@ -1,4 +1,3 @@
-// src/app/reset-password.tsx
 import { router } from "expo-router";
 import { useState } from "react";
 import {

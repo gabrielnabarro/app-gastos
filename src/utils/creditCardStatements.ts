@@ -1,4 +1,3 @@
-// src/utils/creditCardStatements.ts
 import {
   CREDIT_CARD_BRANDS,
   CREDIT_METHOD_ID,
@@ -25,7 +24,6 @@ export const addMonthsToKey = (monthKey: string, months: number) => {
 export const getInstallmentCount = (tx: CreditTx) =>
   Math.max(1, Math.floor(Number(tx.installments) || 1));
 
-/** Mes en que vence la primera cuota (por defecto, el mes siguiente a la compra). */
 export const getFirstDueMonth = (tx: CreditTx) =>
   tx.payment_due_month || addMonthsToKey(tx.date.slice(0, 7), 1);
 
@@ -34,16 +32,11 @@ export const getInstallmentAmount = (tx: CreditTx) =>
 
 export interface BrandStatement {
   brand: string;
-  /** Cuotas que vencen en el mes base. */
-  pagaEsteMes: number;
-  /** Cuotas que vencen el mes siguiente al mes base. */
-  proximoMes: number;
-  /** Del próximo mes: primeras cuotas de compras hechas en el mes base. */
-  proximoComprasDelMes: number;
-  /** Del próximo mes: cuotas de compras anteriores. */
-  proximoCuotasAnteriores: number;
-  /** Meses posteriores al próximo, con lo que ya está comprometido. */
-  posteriores: { month: string; amount: number }[];
+    pagaEsteMes: number;
+    proximoMes: number;
+    proximoComprasDelMes: number;
+    proximoCuotasAnteriores: number;
+    posteriores: { month: string; amount: number }[];
 }
 
 export interface CreditStatements {
@@ -52,7 +45,6 @@ export interface CreditStatements {
   totalProximoMes: number;
 }
 
-/** Tarjeta a la que pertenece una compra ("Otras tarjetas" si el tipo ya no existe). */
 export const getBrandBucket = (tx: CreditTx, brandNames: string[]) =>
   tx.card_brand && brandNames.includes(tx.card_brand)
     ? tx.card_brand
@@ -67,11 +59,6 @@ const emptyStatement = (brand: string): BrandStatement => ({
   posteriores: [],
 });
 
-/**
- * Arma el resumen de tarjetas de crédito (VISA y American Express) tomando
- * `baseMonthKey` como "mes actual": lo que se paga ese mes, lo que se paga el
- * mes siguiente y lo que ya quedó comprometido para los meses posteriores.
- */
 export function buildCreditStatements(
   txs: CreditTx[],
   baseMonthKey: string,
@@ -125,7 +112,6 @@ export function buildCreditStatements(
     return porMarca[brand];
   });
 
-  // VISA y American Express se muestran siempre; "Otras" solo si tiene datos.
   const brands = todas.filter(
     (estado) =>
       brandNames.includes(estado.brand) ||
@@ -149,17 +135,13 @@ export interface CreditEntryTx extends CreditTx {
 export interface StatementEntry {
   id: string;
   description: string;
-  /** Fecha de la compra (YYYY-MM-DD). */
-  date: string;
+    date: string;
   installment: number;
   installments: number;
-  /** Importe de esta cuota. */
-  amount: number;
-  /** Importe total de la compra. */
-  total: number;
+    amount: number;
+    total: number;
 }
 
-/** Lista de pagos (compras y cuotas) que componen el resumen de una tarjeta en un mes. */
 export function getStatementEntries(
   txs: CreditEntryTx[],
   brand: string,

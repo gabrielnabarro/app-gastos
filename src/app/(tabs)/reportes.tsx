@@ -1,4 +1,3 @@
-// src/app/(tabs)/reportes.tsx
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useState } from "react";
@@ -142,11 +141,9 @@ export default function ReportesScreen() {
     "todos" | "pagos" | "pendientes"
   >("todos");
   const [filtrosMovilAbiertos, setFiltrosMovilAbiertos] = useState(true);
-  // El subfiltro de tipo de tarjeta solo aplica si se filtra por Tarjeta Crédito.
   const tarjetasActivas = mediosFiltroIds.includes(CREDIT_METHOD_ID)
     ? tarjetasFiltro
     : [];
-  // Estado de pago: en tarjeta de crédito depende del resumen del mes en que vence cada cuota.
   const coincideEstadoPago = (gasto: Transaction) => {
     if (estadoPagoFiltro === "todos") return true;
     const estado = getPaymentStatus(gasto, resumenPago, tiposTarjeta).state;
@@ -159,7 +156,6 @@ export default function ReportesScreen() {
   const [categorias, setCategorias] = useState<Category[]>([]);
   const [showMonthPicker, setShowMonthPicker] = useState(false);
 
-  // Estado unificado para nuestro Modal personalizado
   const [modalConfig, setModalConfig] = useState<{
     visible: boolean;
     tipo: "info" | "detalle";
@@ -225,8 +221,6 @@ export default function ReportesScreen() {
   );
 
   const agruparPorMes = () => {
-    // La ventana de 6 meses termina siempre en el mes actual (o en el mes
-    // elegido si es futuro), así al tocar un mes anterior el actual no se pierde.
     const mesActualKey = getMonthKey(new Date());
     const finKey =
       mesSeleccionado && mesSeleccionado > mesActualKey
@@ -310,7 +304,6 @@ export default function ReportesScreen() {
     return matchesSearch(gasto, searchQuery);
   });
 
-  // Resumen de tarjetas de crédito: toma el mes seleccionado como "mes actual".
   const estadosTarjeta = buildCreditStatements(
     listaGastos,
     mesSeleccionado,
@@ -332,14 +325,12 @@ export default function ReportesScreen() {
     setEstadoPagoFiltro("todos");
   };
 
-  // Cantidad de gastos del mes por categoría (se muestra en el desplegable).
   const conteoPorCategoria: Record<string, number> = {};
   gastosDelMesSeleccionado.forEach((gasto) => {
     conteoPorCategoria[gasto.category_id] =
       (conteoPorCategoria[gasto.category_id] || 0) + 1;
   });
 
-  // Cantidad de gastos de crédito del mes por tipo de tarjeta.
   const conteoPorTarjeta: Record<string, number> = {};
   gastosDelMesSeleccionado.forEach((gasto) => {
     if (getPaymentMethodId(gasto) === CREDIT_METHOD_ID && gasto.card_brand) {
@@ -353,7 +344,6 @@ export default function ReportesScreen() {
     icon: "💳",
   }));
 
-  // Cantidad de gastos del mes por medio de pago.
   const conteoPorMedio: Record<string, number> = {};
   gastosDelMesSeleccionado.forEach((gasto) => {
     const id = getPaymentMethodId(gasto);
@@ -375,7 +365,6 @@ export default function ReportesScreen() {
     cambiarMes(new Date(year, month - 1 + offset, 1));
   };
 
-  // Funciones para abrir nuestro Modal oscuro en lugar del Alert nativo
   const abrirInfoTotal = () => {
     setModalConfig({
       visible: true,
@@ -444,7 +433,6 @@ export default function ReportesScreen() {
     );
   }
 
-  // Exporta a Excel lo que se ve en pantalla: el mes seleccionado con los filtros aplicados.
   const exportarExcel = async () => {
     if (exportando) return;
     if (gastosFiltrados.length === 0) {
@@ -1342,7 +1330,6 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
 
-  /* Estilos del Modal Personalizado */
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.7)",

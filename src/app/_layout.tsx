@@ -1,4 +1,3 @@
-// src/app/_layout.tsx
 import { Session } from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
 import * as Notifications from "expo-notifications";
@@ -45,7 +44,6 @@ export default function RootLayout() {
   }, []);
   const [session, setSession] = useState<Session | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
-  // true si el usuario entró desde el enlace de confirmación del correo.
   const [cuentaConfirmada] = useState(() => isWebSignupConfirmationUrl());
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(() =>
     isWebRecoveryUrl(),
@@ -54,7 +52,6 @@ export default function RootLayout() {
   const segments = useSegments();
   const router = useRouter();
 
-  // Aviso después de confirmar el correo desde el enlace del mail.
   useEffect(() => {
     if (cuentaConfirmada) {
       showAlert(
@@ -65,8 +62,6 @@ export default function RootLayout() {
     }
   }, [cuentaConfirmada]);
 
-  // 0. En web, si Google/Supabase volvió con un error en la URL (por ejemplo, no se pudo
-  //    crear la cuenta), lo mostramos en vez de dejar al usuario en el login sin explicación.
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     const authError = extractAuthError(window.location.href);
@@ -79,7 +74,6 @@ export default function RootLayout() {
     window.history.replaceState(null, "", window.location.pathname);
   }, []);
 
-  // 1. Efecto para suscribirse a los cambios de autenticación
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
@@ -100,7 +94,6 @@ export default function RootLayout() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // 2. En móvil nativo, procesamos deep links de OAuth / recuperación de contraseña
   useEffect(() => {
     if (Platform.OS === "web") return;
 
@@ -130,7 +123,6 @@ export default function RootLayout() {
     return () => linkSub.remove();
   }, []);
 
-  // 3. Efecto Guardia: Redirige basándose en la sesión y la ruta actual
   useEffect(() => {
     if (!isInitialized) return;
 
@@ -146,15 +138,12 @@ export default function RootLayout() {
     }
 
     if (!session && inAuthGroup) {
-      // ⛔ USUARIO SIN SESIÓN -> Intenta ir a zona privada -> Lo enviamos al Login
       router.replace("/login");
     } else if (session && !inAuthGroup && !inResetPassword) {
-      // ✅ USUARIO AUTENTICADO -> Está en login o index -> Lo enviamos a sus Gastos
       router.replace("/(tabs)/gastos");
     }
   }, [session, isInitialized, isPasswordRecovery, segments]);
 
-  // Si no está inicializado, no renderizamos nada (evita pantallazos de rutas incorrectas)
   if (!isInitialized) return null;
 
   return (

@@ -7,11 +7,9 @@ import { showAlert } from "../utils/alert";
 
 export { showAlert };
 
-// Un único modelo y una sola solicitud por intento reducen consumo y reintentos abusivos.
 const GEMINI_MODEL = "gemini-3.1-flash-lite";
 const MIN_RECORDING_MS = 1500;
 
-// 3. Compresión agresiva de audio (16000 bps) para reducir la latencia de subida
 const RECORDING_OPTIONS: ExpoAudio.RecordingOptions = {
   extension: Platform.OS === "ios" ? ".wav" : ".aac",
   sampleRate: 16000,
@@ -102,7 +100,6 @@ export function useVoiceExpense(categorias: Category[]) {
   const isRecordingRef = useRef(false);
   const pressStartTime = useRef<number>(0);
 
-  // Refs exclusivos para grabación nativa del navegador (MediaRecorder)
   const webMediaRecorderRef = useRef<MediaRecorder | null>(null);
   const webStreamRef = useRef<MediaStream | null>(null);
   const webChunksRef = useRef<BlobPart[]>([]);
@@ -388,7 +385,6 @@ export function useVoiceExpense(categorias: Category[]) {
       const nombresCategorias =
         categorias.map((c) => c.name).join(", ") || "Ninguna";
 
-      // 5. Prompt minimizado para acelerar la latencia de análisis semántico
       const prompt = `Analiza el audio y extrae gasto. Hoy: ${fechaHoy}. Categorías: ${nombresCategorias}.
 Responde SOLO JSON válido: {"description":"texto","amount":numero,"date":"YYYY-MM-DD","category":"nombre"}`;
 

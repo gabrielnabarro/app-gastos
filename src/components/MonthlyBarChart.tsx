@@ -1,4 +1,3 @@
-// src/components/MonthlyBarChart.tsx
 import { LinearGradient } from "expo-linear-gradient";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -12,7 +11,6 @@ interface MonthlyBarChartProps {
   data: MonthlyBarDatum[];
   selectedKey: string;
   onSelect: (key: string) => void;
-  /** Alto total del gráfico (barras + etiquetas de meses). */
   height?: number;
 }
 

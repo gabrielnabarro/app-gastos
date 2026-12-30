@@ -1,4 +1,3 @@
-// src/utils/alert.ts
 import { Alert, Platform } from "react-native";
 
 export type AlertVariant = "error" | "warning" | "success" | "info";
