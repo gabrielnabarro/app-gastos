@@ -17,6 +17,7 @@ import {
   View,
 } from "react-native";
 import { supabase } from "../../supabase";
+import AmbientBackground from "../components/AmbientBackground";
 import { ModalMaxWidth } from "../constants/theme";
 import { showAlert } from "../utils/alert";
 import {
@@ -346,8 +347,15 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.formContainer}>
+    <>
+      <AmbientBackground enabled={Platform.OS === "web"} />
+      <SafeAreaView
+        style={[
+          styles.container,
+          Platform.OS === "web" && styles.ambientContainer,
+        ]}
+      >
+        <View style={styles.formContainer}>
         <Text style={styles.title}>
           {mode === "login" ? "Iniciar Sesión" : "Crear cuenta"}
         </Text>
@@ -546,7 +554,8 @@ export default function LoginScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+      </SafeAreaView>
+    </>
   );
 }
 
@@ -557,11 +566,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+  ambientContainer: {
+    backgroundColor: "transparent",
+  },
   formContainer: {
     padding: 24,
     width: "100%",
     maxWidth: ModalMaxWidth,
     alignSelf: "center",
+    zIndex: 2,
   },
   title: {
     fontSize: 32,

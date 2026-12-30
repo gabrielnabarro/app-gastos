@@ -7,7 +7,9 @@ import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { supabase } from "../../supabase";
 import AppAlertModal from "../components/AppAlertModal";
+import AmbientBackground from "../components/AmbientBackground";
 import { showAlert } from "../utils/alert";
+import { isIphonePwa } from "../utils/ambientBackground";
 import {
   extractAuthError,
   extractAuthParams,
@@ -17,6 +19,12 @@ import {
 } from "../utils/auth";
 
 export default function RootLayout() {
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof document === "undefined") return;
+    document.documentElement.dataset.ambient =
+      isIphonePwa() ? "iphone-pwa" : "normal";
+  }, []);
+
   useEffect(() => {
     if (Platform.OS === "web" && typeof document !== "undefined") {
       document.title = "Mis Gastos";
@@ -151,6 +159,7 @@ export default function RootLayout() {
 
   return (
     <>
+      <AmbientBackground enabled={isIphonePwa()} />
       <Stack
         screenOptions={{
           headerShown: false,

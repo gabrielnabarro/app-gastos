@@ -50,6 +50,7 @@ import {
 } from "../../utils/creditCardStatements";
 import { matchesSearch } from "../../utils/expenseSearch";
 import { getMonthBounds, getMonthKey, getMonthLabel } from "../../utils/month";
+import { isIphonePwa } from "../../utils/ambientBackground";
 
 // 1. IMPORTAMOS NUESTRO CUSTOM HOOK Y SUS INTERFACES
 import {
@@ -1027,6 +1028,7 @@ export default function GastosScreen() {
   }
 
   const isDesktopLayout = Platform.OS === "web" && width >= 900;
+  const iphonePwa = isIphonePwa();
 
   const fixedCard = (
     <FixedExpensesCard
@@ -1512,7 +1514,9 @@ export default function GastosScreen() {
     );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView
+      style={[styles.container, iphonePwa && styles.ambientContainer]}
+    >
       {isDesktopLayout ? (
         <ScrollView
           showsVerticalScrollIndicator
@@ -1724,6 +1728,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#0B1019",
+  },
+  ambientContainer: {
+    backgroundColor: "transparent",
   },
 
   centerAll: {

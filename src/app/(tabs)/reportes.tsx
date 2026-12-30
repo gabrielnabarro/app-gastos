@@ -40,6 +40,7 @@ import {
 import { matchesSearch } from "../../utils/expenseSearch";
 import { buildGastosWorkbook, guardarXlsx } from "../../utils/exportGastos";
 import { getMonthKey, getMonthLabel } from "../../utils/month";
+import { isIphonePwa } from "../../utils/ambientBackground";
 import { getPaymentStatus } from "../../utils/paymentStatus";
 
 interface Transaction {
@@ -128,6 +129,7 @@ export default function ReportesScreen() {
   } = useCardPayments();
   const { width } = useWindowDimensions();
   const isDesktopLayout = Platform.OS === "web" && width >= 900;
+  const iphonePwa = isIphonePwa();
   const [listaGastos, setListaGastos] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [mesSeleccionado, setMesSeleccionado] = useState<string>("");
@@ -682,7 +684,9 @@ export default function ReportesScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView
+      style={[styles.container, iphonePwa && styles.ambientContainer]}
+    >
       {isDesktopLayout ? (
         <ScrollView
           showsVerticalScrollIndicator
@@ -1001,6 +1005,7 @@ export default function ReportesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#111724" },
+  ambientContainer: { backgroundColor: "transparent" },
   centerAll: { justifyContent: "center", alignItems: "center" },
   desktopPage: {
     flex: 1,
