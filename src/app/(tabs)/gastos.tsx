@@ -1031,12 +1031,22 @@ export default function GastosScreen() {
   );
 
   const chartPanel = (
-    <View style={styles.chartContainer}>
+    <View
+      style={[
+        styles.chartContainer,
+        Platform.OS !== "web" && styles.chartContainerMobile,
+      ]}
+    >
       <Text style={styles.chartTitle}>Distribución de gastos</Text>
       <Text style={styles.chartSubtitle}>
         Por categoría · {getMonthLabel(mesActualKey)}
       </Text>{" "}
-      <View style={styles.donutRow}>
+      <View
+        style={[
+          styles.donutRow,
+          Platform.OS !== "web" && styles.donutRowMobile,
+        ]}
+      >
         <PieChart
           data={pieData}
           donut
@@ -1075,9 +1085,20 @@ export default function GastosScreen() {
           }}
         />
         {Object.keys(gastosAgrupados).length > 0 && (
-          <View style={styles.leyendaContainer}>
+          <View
+            style={[
+              styles.leyendaContainer,
+              Platform.OS !== "web" && styles.leyendaContainerMobile,
+            ]}
+          >
             {Object.keys(gastosAgrupados).map((catName) => (
-              <View key={catName} style={styles.leyendaItem}>
+              <View
+                key={catName}
+                style={[
+                  styles.leyendaItem,
+                  Platform.OS !== "web" && styles.leyendaItemMobile,
+                ]}
+              >
                 <View
                   style={[
                     styles.colorIndicatorSmall,
@@ -1595,6 +1616,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 20,
   },
+  donutRowMobile: {
+    width: "100%",
+    alignSelf: "stretch",
+    gap: 12,
+  },
   leyendaPct: {
     color: "#F8FAFC",
     fontWeight: "700",
@@ -1746,6 +1772,11 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     elevation: 4,
   },
+  chartContainerMobile: {
+    width: "100%",
+    alignSelf: "stretch",
+    paddingHorizontal: 12,
+  },
 
   refreshButtonBusy: { opacity: 0.5 },
 
@@ -1813,10 +1844,22 @@ const styles = StyleSheet.create({
     minWidth: 150,
     marginTop: 0,
   },
+  leyendaContainerMobile: {
+    width: "100%",
+    minWidth: 0,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    columnGap: 8,
+    rowGap: 10,
+  },
 
   leyendaItem: {
     flexDirection: "row",
     alignItems: "center",
+  },
+  leyendaItemMobile: {
+    width: "48%",
   },
 
   colorIndicatorSmall: {
