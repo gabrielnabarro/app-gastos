@@ -8,7 +8,7 @@
     "scheme": "appgastosv2",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/icon.png",
       "bundleIdentifier": "com.gnabarro.appgastosv2",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
