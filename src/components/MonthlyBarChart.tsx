@@ -107,21 +107,15 @@ export default function MonthlyBarChart({
                   )
                 ) : null}
 
-                {selected ? (
-                  <LinearGradient
-                    colors={["#60A5FA", "#2563EB"]}
-                    style={[styles.bar, { height: barHeight }]}
-                  />
-                ) : (
-                  <View
-                    style={[
-                      styles.bar,
-                      styles.barIdle,
-                      item.value === 0 && styles.barEmpty,
-                      { height: barHeight },
-                    ]}
-                  />
-                )}
+                <LinearGradient
+                  colors={["#2EE59D", "#0E9FB0"]}
+                  style={[
+                    styles.bar,
+                    !selected && { opacity: 0.7 },
+                    item.value === 0 && styles.barEmpty,
+                    { height: barHeight },
+                  ]}
+                />
 
                 <View style={styles.monthLabelBox}>
                   <Text
@@ -155,14 +149,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 1,
-    backgroundColor: "#273449",
+    backgroundColor: "#232D3D",
   },
   baseLine: {
     position: "absolute",
     left: 0,
     right: 0,
     height: 1,
-    backgroundColor: "#334155",
+    backgroundColor: "#2A3445",
   },
   columns: { ...StyleSheet.absoluteFillObject, flexDirection: "row" },
   column: {
@@ -180,12 +174,12 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 4,
   },
   barIdle: { backgroundColor: "#3A4A63" },
-  barEmpty: { backgroundColor: "#273449" },
+  barEmpty: { backgroundColor: "#232D3D" },
   valuePill: {
     height: 22,
     paddingHorizontal: 8,
     borderRadius: 11,
-    backgroundColor: "#2563EB",
+    backgroundColor: "#0E7490",
     justifyContent: "center",
     marginBottom: 6,
   },

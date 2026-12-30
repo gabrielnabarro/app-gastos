@@ -1,4 +1,5 @@
 // src/app/(tabs)/reportes.tsx
+import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useState } from "react";
 import {
@@ -18,8 +19,31 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../../supabase";
 import CategoryFilter, { CategoryChips } from "../../components/CategoryFilter";
+import CreditCardSummary from "../../components/CreditCardSummary";
 import MonthlyBarChart from "../../components/MonthlyBarChart";
-import { DesktopMaxWidth, ModalMaxWidth } from "../../constants/theme";
+import {
+  CREDIT_METHOD_ID,
+  getPaymentMethodId,
+  getPaymentMethodName,
+  PAYMENT_METHODS,
+} from "../../constants/paymentMethods";
+import {
+  DesktopMaxWidth,
+  ModalMaxWidth,
+  WideContentMaxWidth,
+} from "../../constants/theme";
+import { useCardPayments } from "../../hooks/useCardPayments";
+import { useCardTypes } from "../../hooks/useCardTypes";
+import {
+  addMonthsToKey,
+  buildCreditStatements,
+  getFirstDueMonth,
+  getInstallmentCount,
+} from "../../utils/creditCardStatements";
+import { showAlert } from "../../hooks/useVoiceExpense";
+import { buildGastosWorkbook, guardarXlsx } from "../../utils/exportGastos";
+import { getPaymentStatus } from "../../utils/paymentStatus";
+import { matchesSearch } from "../../utils/expenseSearch";
 import { getMonthKey, getMonthLabel } from "../../utils/month";
 
 interface Transaction {
@@ -29,8 +53,12 @@ interface Transaction {
   date: string;
   created_at: string; // <-- Agregamos este campo para extraer el horario
   category_id: string;
+  payment_method?: string | null;
+  installments?: number | null;
   card_brand: string | null;
   payment_due_month: string | null;
+  fixed_expense_id?: string | null;
+  is_paid?: boolean | null;
   categories: { name: string; icon: string };
 }
 
@@ -64,11 +92,6 @@ const normalizeCategoryName = (name: string) =>
     .trim()
     .toLowerCase();
 
-const isCardCategory = (name: string) => {
-  const normalized = normalizeCategoryName(name);
-  return normalized === "tarjeta" || normalized === "tarjetas";
-};
-
 const deduplicateCategories = (
   categories: Category[],
   hiddenIds: string[],
@@ -101,6 +124,12 @@ const deduplicateCategories = (
 };
 
 export default function ReportesScreen() {
+  const { names: tiposTarjeta } = useCardTypes();
+  const {
+    isPaid: resumenPago,
+    setPaid: marcarResumenPago,
+    available: pagosDisponibles,
+  } = useCardPayments();
   const { width } = useWindowDimensions();
   const isDesktopLayout = Platform.OS === "web" && width >= 900;
   const [listaGastos, setListaGastos] = useState<Transaction[]>([]);
@@ -108,6 +137,27 @@ export default function ReportesScreen() {
   const [mesSeleccionado, setMesSeleccionado] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState("");
   const [categoriasFiltroIds, setCategoriasFiltroIds] = useState<string[]>([]);
+  const [mediosFiltroIds, setMediosFiltroIds] = useState<string[]>([]);
+  const [tarjetasFiltro, setTarjetasFiltro] = useState<string[]>([]);
+  const [exportando, setExportando] = useState(false);
+  const [estadoPagoFiltro, setEstadoPagoFiltro] = useState<
+    "todos" | "pagos" | "pendientes"
+  >("todos");
+  const [filtrosMovilAbiertos, setFiltrosMovilAbiertos] = useState(true);
+  // El subfiltro de tipo de tarjeta solo aplica si se filtra por Tarjeta Crédito.
+  const tarjetasActivas = mediosFiltroIds.includes(CREDIT_METHOD_ID)
+    ? tarjetasFiltro
+    : [];
+  // Estado de pago: en tarjeta de crédito depende del resumen del mes en que vence cada cuota.
+  const coincideEstadoPago = (gasto: Transaction) => {
+    if (estadoPagoFiltro === "todos") return true;
+    const estado = getPaymentStatus(gasto, resumenPago, tiposTarjeta).state;
+    return estadoPagoFiltro === "pagos" ? estado === "paid" : estado !== "paid";
+  };
+  const excluyePorTarjeta = (gasto: Transaction) =>
+    tarjetasActivas.length > 0 &&
+    getPaymentMethodId(gasto) === CREDIT_METHOD_ID &&
+    !tarjetasActivas.includes(gasto.card_brand ?? "");
   const [categorias, setCategorias] = useState<Category[]>([]);
   const [showMonthPicker, setShowMonthPicker] = useState(false);
 
@@ -132,7 +182,8 @@ export default function ReportesScreen() {
           .from("transactions")
           .select("*, categories(name, icon)")
           .eq("user_id", user.id)
-          .order("date", { ascending: false }),
+          .order("date", { ascending: false })
+          .order("created_at", { ascending: false }),
         supabase.from("categories").select("*"),
         supabase
           .from("hidden_categories")
@@ -196,12 +247,15 @@ export default function ReportesScreen() {
       mesesOrdenados.map((key) => [key, 0]),
     ) as Record<string, number>;
 
-    const gastosParaGrafico =
-      categoriasFiltroIds.length > 0
-        ? listaGastos.filter((gasto) =>
-            categoriasFiltroIds.includes(gasto.category_id),
-          )
-        : listaGastos;
+    const gastosParaGrafico = listaGastos.filter(
+      (gasto) =>
+        (categoriasFiltroIds.length === 0 ||
+          categoriasFiltroIds.includes(gasto.category_id)) &&
+        (mediosFiltroIds.length === 0 ||
+          mediosFiltroIds.includes(getPaymentMethodId(gasto))) &&
+        !excluyePorTarjeta(gasto) &&
+        coincideEstadoPago(gasto),
+    );
 
     gastosParaGrafico.forEach((gasto) => {
       const mesKey = gasto.date.slice(0, 7);
@@ -222,8 +276,22 @@ export default function ReportesScreen() {
   }));
   const hayDatosGrafico = chartData.some((item) => item.value > 0);
 
-  const gastosDelMesSeleccionado = listaGastos.filter((gasto) =>
-    gasto.date.startsWith(mesSeleccionado),
+  const perteneceAlMesSeleccionado = (gasto: Transaction) => {
+    if (getPaymentMethodId(gasto) === CREDIT_METHOD_ID) {
+      const primeraCuota = getFirstDueMonth(gasto);
+      const cuotas = getInstallmentCount(gasto);
+      for (let index = 0; index < cuotas; index += 1) {
+        if (addMonthsToKey(primeraCuota, index) === mesSeleccionado) {
+          return true;
+        }
+      }
+      return false;
+    }
+    return gasto.date.startsWith(mesSeleccionado);
+  };
+
+  const gastosDelMesSeleccionado = listaGastos.filter(
+    perteneceAlMesSeleccionado,
   );
 
   const gastosFiltrados = gastosDelMesSeleccionado.filter((gasto) => {
@@ -233,74 +301,37 @@ export default function ReportesScreen() {
     ) {
       return false;
     }
-    if (!searchQuery) return true;
-    const query = searchQuery.toLowerCase();
-    return (
-      gasto.description.toLowerCase().includes(query) ||
-      (gasto.categories?.name || "").toLowerCase().includes(query) ||
-      String(gasto.amount).includes(query)
-    );
+    if (
+      mediosFiltroIds.length > 0 &&
+      !mediosFiltroIds.includes(getPaymentMethodId(gasto))
+    ) {
+      return false;
+    }
+    if (excluyePorTarjeta(gasto)) return false;
+    if (!coincideEstadoPago(gasto)) return false;
+    return matchesSearch(gasto, searchQuery);
   });
 
-  // Con selección múltiple, el resumen de tarjetas solo suma los gastos de la
-  // categoría "Tarjeta" aunque haya otras categorías elegidas.
-  const idsCategoriasTarjeta = categorias
-    .filter(
-      (categoria) =>
-        categoriasFiltroIds.includes(categoria.id) &&
-        isCardCategory(categoria.name),
-    )
-    .map((categoria) => categoria.id);
-  const categoriaTarjetasSeleccionada = idsCategoriasTarjeta.length > 0;
-  const gastosTarjeta = gastosFiltrados.filter((gasto) =>
-    idsCategoriasTarjeta.includes(gasto.category_id),
+  // Resumen de tarjetas de crédito: toma el mes seleccionado como "mes actual".
+  const estadosTarjeta = buildCreditStatements(
+    listaGastos,
+    mesSeleccionado,
+    tiposTarjeta,
   );
-
-  const tarjetasPorMarca = categoriaTarjetasSeleccionada
-    ? gastosTarjeta.reduce(
-        (totales, gasto) => {
-          const brand = gasto.card_brand || "Sin especificar";
-          totales[brand] = (totales[brand] || 0) + Number(gasto.amount);
-          return totales;
-        },
-        {} as Record<string, number>,
-      )
-    : {};
-
-  const totalTarjetas = Object.values(tarjetasPorMarca).reduce(
-    (total, amount) => total + amount,
-    0,
-  );
-
-  const pagosPorMes = categoriaTarjetasSeleccionada
-    ? gastosTarjeta.reduce(
-        (totales, gasto) => {
-          const month =
-            gasto.payment_due_month ||
-            (() => {
-              const date = new Date(`${gasto.date}T00:00:00`);
-              const nextMonth = new Date(
-                date.getFullYear(),
-                date.getMonth() + 1,
-                1,
-              );
-              return `${nextMonth.getFullYear()}-${String(
-                nextMonth.getMonth() + 1,
-              ).padStart(2, "0")}`;
-            })();
-          totales[month] = (totales[month] || 0) + Number(gasto.amount);
-          return totales;
-        },
-        {} as Record<string, number>,
-      )
-    : {};
 
   const hayFiltros =
-    searchQuery.trim() !== "" || categoriasFiltroIds.length > 0;
+    searchQuery.trim() !== "" ||
+    categoriasFiltroIds.length > 0 ||
+    mediosFiltroIds.length > 0 ||
+    tarjetasActivas.length > 0 ||
+    estadoPagoFiltro !== "todos";
 
   const limpiarFiltros = () => {
     setSearchQuery("");
     setCategoriasFiltroIds([]);
+    setMediosFiltroIds([]);
+    setTarjetasFiltro([]);
+    setEstadoPagoFiltro("todos");
   };
 
   // Cantidad de gastos del mes por categoría (se muestra en el desplegable).
@@ -308,6 +339,27 @@ export default function ReportesScreen() {
   gastosDelMesSeleccionado.forEach((gasto) => {
     conteoPorCategoria[gasto.category_id] =
       (conteoPorCategoria[gasto.category_id] || 0) + 1;
+  });
+
+  // Cantidad de gastos de crédito del mes por tipo de tarjeta.
+  const conteoPorTarjeta: Record<string, number> = {};
+  gastosDelMesSeleccionado.forEach((gasto) => {
+    if (getPaymentMethodId(gasto) === CREDIT_METHOD_ID && gasto.card_brand) {
+      conteoPorTarjeta[gasto.card_brand] =
+        (conteoPorTarjeta[gasto.card_brand] || 0) + 1;
+    }
+  });
+  const tarjetaOpciones = tiposTarjeta.map((nombre) => ({
+    id: nombre,
+    name: nombre,
+    icon: "💳",
+  }));
+
+  // Cantidad de gastos del mes por medio de pago.
+  const conteoPorMedio: Record<string, number> = {};
+  gastosDelMesSeleccionado.forEach((gasto) => {
+    const id = getPaymentMethodId(gasto);
+    conteoPorMedio[id] = (conteoPorMedio[id] || 0) + 1;
   });
 
   const totalMes = gastosFiltrados.reduce(
@@ -359,16 +411,11 @@ export default function ReportesScreen() {
 
   const renderGastoDetalle = ({ item }: { item: Transaction }) => {
     const catName = item.categories?.name || "Desconocido";
-    const fechaSplit = item.date.split("-");
-    const fechaLocal = new Date(
-      Number(fechaSplit[0]),
-      Number(fechaSplit[1]) - 1,
-      Number(fechaSplit[2]),
-    );
-    const fechaFormat = fechaLocal.toLocaleDateString("es-AR", {
-      day: "2-digit",
-      month: "short",
-    });
+    const medioNombre = getPaymentMethodName(getPaymentMethodId(item));
+    const mesGasto = getMonthLabel(item.date.slice(0, 7)).split(" de ")[0];
+    const mesPago = item.payment_due_month
+      ? getMonthLabel(item.payment_due_month).split(" de ")[0]
+      : "";
 
     return (
       <TouchableOpacity
@@ -377,10 +424,23 @@ export default function ReportesScreen() {
       >
         <View style={styles.cardLeft}>
           <Text style={styles.cardIcon}>{item.categories?.icon || "📝"}</Text>
-          <View>
-            <Text style={styles.detailCardTitle}>{item.description}</Text>
+          <View style={styles.cardTextBox}>
+            <Text style={styles.detailCardTitle} numberOfLines={1}>
+              {item.description}
+            </Text>
             <Text style={styles.cardSubtitle}>
-              {catName} • {fechaFormat}
+              {catName}
+              {medioNombre ? ` · ${medioNombre}` : ""}
+              {item.card_brand ? ` · ${item.card_brand}` : ""}
+            </Text>
+            <Text style={styles.cardSubtitle}>
+              {`Gasto de ${mesGasto}`}
+              {mesPago ? ` · Pago: ${mesPago}` : ""}
+              {item.fixed_expense_id
+                ? item.is_paid === false
+                  ? " · Pendiente de pago"
+                  : " · Pagado"
+                : ""}
             </Text>
           </View>
         </View>
@@ -394,10 +454,47 @@ export default function ReportesScreen() {
   if (loading) {
     return (
       <View style={[styles.container, styles.centerAll]}>
-        <ActivityIndicator size="large" color="#3B82F6" />
+        <ActivityIndicator size="large" color="#0891B2" />
       </View>
     );
   }
+
+  // Exporta a Excel lo que se ve en pantalla: el mes seleccionado con los filtros aplicados.
+  const exportarExcel = async () => {
+    if (exportando) return;
+    if (gastosFiltrados.length === 0) {
+      showAlert("Exportar a Excel", "No hay gastos para exportar en este mes.");
+      return;
+    }
+    setExportando(true);
+    try {
+      const bytes = buildGastosWorkbook(gastosFiltrados, mesSeleccionado, {
+        brandNames: tiposTarjeta,
+        isStatementPaid: resumenPago,
+      });
+      await guardarXlsx(
+        bytes,
+        `Gastos_${mesSeleccionado}${hayFiltros ? "_filtrado" : ""}.xlsx`,
+      );
+    } catch (error: any) {
+      showAlert("No se pudo exportar", error.message);
+    } finally {
+      setExportando(false);
+    }
+  };
+
+  const botonExportar = (
+    <TouchableOpacity
+      style={[styles.exportButton, exportando && styles.exportButtonBusy]}
+      onPress={exportarExcel}
+      disabled={exportando}
+      accessibilityRole="button"
+      accessibilityLabel="Exportar a Excel"
+    >
+      <Ionicons name="download-outline" size={18} color="#FFFFFF" />
+      <Text style={styles.exportButtonText}>Excel</Text>
+    </TouchableOpacity>
+  );
 
   const filtrosCard = (
     <View style={styles.monthFilterCard}>
@@ -440,6 +537,55 @@ export default function ReportesScreen() {
           onChange={setCategoriasFiltroIds}
           wide={isDesktopLayout}
         />
+        <CategoryFilter
+          categorias={PAYMENT_METHODS}
+          counts={conteoPorMedio}
+          selectedIds={mediosFiltroIds}
+          onChange={setMediosFiltroIds}
+          wide={isDesktopLayout}
+          label="Medios de pago"
+          searchable={false}
+        />
+        {mediosFiltroIds.includes(CREDIT_METHOD_ID) ? (
+          <CategoryFilter
+            categorias={tarjetaOpciones}
+            counts={conteoPorTarjeta}
+            selectedIds={tarjetasFiltro}
+            onChange={setTarjetasFiltro}
+            wide={isDesktopLayout}
+            label="Tipo de tarjeta"
+            searchable={false}
+          />
+        ) : null}
+        <View style={styles.estadoPagoRow}>
+          {(
+            [
+              ["todos", "Todos"],
+              ["pagos", "Pagados"],
+              ["pendientes", "Pendientes"],
+            ] as const
+          ).map(([valor, label]) => (
+            <TouchableOpacity
+              key={valor}
+              style={[
+                styles.estadoPagoChip,
+                estadoPagoFiltro === valor && styles.estadoPagoChipActive,
+              ]}
+              onPress={() => setEstadoPagoFiltro(valor)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: estadoPagoFiltro === valor }}
+            >
+              <Text
+                style={[
+                  styles.estadoPagoText,
+                  estadoPagoFiltro === valor && styles.estadoPagoTextActive,
+                ]}
+              >
+                {label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
         {hayFiltros ? (
           <TouchableOpacity
             style={styles.clearFiltersBtn}
@@ -458,38 +604,35 @@ export default function ReportesScreen() {
         }
         style={styles.chipsWrap}
       />
+      <CategoryChips
+        categorias={PAYMENT_METHODS}
+        selectedIds={mediosFiltroIds}
+        onRemove={(id) =>
+          setMediosFiltroIds((prev) => prev.filter((item) => item !== id))
+        }
+        style={styles.chipsWrap}
+      />
+      <CategoryChips
+        categorias={tarjetaOpciones}
+        selectedIds={tarjetasActivas}
+        onRemove={(id) =>
+          setTarjetasFiltro((prev) => prev.filter((item) => item !== id))
+        }
+        style={styles.chipsWrap}
+      />
     </View>
   );
 
-  const resumenTarjetas = categoriaTarjetasSeleccionada ? (
-    <View style={styles.cardSummary}>
-      <View style={styles.cardSummaryHeader}>
-        <Text style={styles.cardSummaryTitle}>Resumen de Tarjetas</Text>
-        <Text style={styles.cardSummaryTotal}>
-          ${totalTarjetas.toLocaleString("es-AR")}
-        </Text>
-      </View>
-      {Object.entries(tarjetasPorMarca).map(([brand, amount]) => (
-        <View key={brand} style={styles.cardSummaryRow}>
-          <Text style={styles.cardSummaryLabel}>{brand}</Text>
-          <Text style={styles.cardSummaryAmount}>
-            ${amount.toLocaleString("es-AR")}
-          </Text>
-        </View>
-      ))}
-      {Object.keys(pagosPorMes).length > 0 && (
-        <View style={styles.cardDueList}>
-          {Object.entries(pagosPorMes)
-            .sort(([a], [b]) => a.localeCompare(b))
-            .map(([month, amount]) => (
-              <Text key={month} style={styles.cardDueText}>
-                Pago {getMonthLabel(month)}: ${amount.toLocaleString("es-AR")}
-              </Text>
-            ))}
-        </View>
-      )}
-    </View>
-  ) : null;
+  const resumenTarjetas = (
+    <CreditCardSummary
+      statements={estadosTarjeta}
+      baseMonthKey={mesSeleccionado}
+      transactions={listaGastos}
+      brandNames={tiposTarjeta}
+      isPaid={resumenPago}
+      onTogglePaid={pagosDisponibles ? marcarResumenPago : undefined}
+    />
+  );
 
   const graficoCard = (
     <View style={styles.chartCard}>
@@ -559,11 +702,11 @@ export default function ReportesScreen() {
           <View style={styles.desktopContent}>
             <View style={styles.headerRow}>
               <Text style={styles.headerTitle}>Reportes</Text>
+              {botonExportar}
             </View>
             <View style={styles.desktopLayout}>
               <View style={styles.desktopLeft}>
                 {filtrosCard}
-                {resumenTarjetas}
                 {tituloLista}
                 {gastosFiltrados.length === 0
                   ? textoVacio
@@ -571,8 +714,9 @@ export default function ReportesScreen() {
                       <View key={item.id}>{renderGastoDetalle({ item })}</View>
                     ))}
               </View>
-              <View style={[styles.desktopRight, styles.desktopRightSticky]}>
+              <View style={styles.desktopRight}>
                 {graficoCard}
+                {resumenTarjetas}
                 {statsCards}
               </View>
             </View>
@@ -580,13 +724,6 @@ export default function ReportesScreen() {
         </ScrollView>
       ) : (
         <View style={styles.desktopPage}>
-          <View style={styles.headerBlock}>
-            <View style={styles.headerRow}>
-              <Text style={styles.headerTitle}>Reportes</Text>
-            </View>
-            {filtrosCard}
-          </View>
-          {resumenTarjetas}
           <FlatList
             data={gastosFiltrados}
             keyExtractor={(item) => item.id}
@@ -594,7 +731,46 @@ export default function ReportesScreen() {
             contentContainerStyle={styles.scrollPadding}
             ListHeaderComponent={
               <>
+                <View style={styles.headerRow}>
+                  <Text style={styles.headerTitle}>Reportes</Text>
+                  {botonExportar}
+                </View>
+                <View style={styles.mobileFilterToggleRow}>
+                  <View>
+                    <Text style={styles.mobileFilterTitle}>
+                      Calendario y búsqueda
+                    </Text>
+                    <Text style={styles.mobileFilterSubtitle}>
+                      {getMonthLabel(mesSeleccionado)}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.mobileFilterToggle}
+                    onPress={() =>
+                      setFiltrosMovilAbiertos((abierto) => !abierto)
+                    }
+                    accessibilityRole="button"
+                    accessibilityState={{
+                      expanded: filtrosMovilAbiertos,
+                    }}
+                    accessibilityLabel={
+                      filtrosMovilAbiertos
+                        ? "Cerrar calendario y búsqueda"
+                        : "Abrir calendario y búsqueda"
+                    }
+                  >
+                    <Ionicons
+                      name={
+                        filtrosMovilAbiertos ? "chevron-up" : "chevron-down"
+                      }
+                      size={22}
+                      color="#F8FAFC"
+                    />
+                  </TouchableOpacity>
+                </View>
+                {filtrosMovilAbiertos ? filtrosCard : null}
                 {graficoCard}
+                {resumenTarjetas}
                 {statsCards}
                 {tituloLista}
               </>
@@ -759,6 +935,16 @@ export default function ReportesScreen() {
                         {modalConfig.gasto.categories?.name || "Desconocido"}
                       </Text>
                     </View>
+                    {getPaymentMethodId(modalConfig.gasto) ? (
+                      <View style={styles.detailRow}>
+                        <Text style={styles.detailLabel}>Medio de pago:</Text>
+                        <Text style={styles.detailValue}>
+                          {getPaymentMethodName(
+                            getPaymentMethodId(modalConfig.gasto),
+                          )}
+                        </Text>
+                      </View>
+                    ) : null}
                     {modalConfig.gasto.card_brand && (
                       <View style={styles.detailRow}>
                         <Text style={styles.detailLabel}>Tipo de tarjeta:</Text>
@@ -775,6 +961,35 @@ export default function ReportesScreen() {
                         </Text>
                       </View>
                     )}
+                    {modalConfig.gasto.installments &&
+                    modalConfig.gasto.installments > 1 ? (
+                      <View style={styles.detailRow}>
+                        <Text style={styles.detailLabel}>Cuotas:</Text>
+                        <Text style={styles.detailValue}>
+                          {modalConfig.gasto.installments}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {modalConfig.gasto.fixed_expense_id ? (
+                      <View style={styles.detailRow}>
+                        <Text style={styles.detailLabel}>Gasto fijo:</Text>
+                        <Text
+                          style={[
+                            styles.detailValue,
+                            {
+                              color:
+                                modalConfig.gasto.is_paid === false
+                                  ? "#F87171"
+                                  : "#2EE59D",
+                            },
+                          ]}
+                        >
+                          {modalConfig.gasto.is_paid === false
+                            ? "Pendiente de pago"
+                            : "Pagado"}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                 </>
               )}
@@ -796,7 +1011,7 @@ export default function ReportesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0F172A" },
+  container: { flex: 1, backgroundColor: "#111724" },
   centerAll: { justifyContent: "center", alignItems: "center" },
   desktopPage: {
     flex: 1,
@@ -812,45 +1027,86 @@ const styles = StyleSheet.create({
   },
   desktopContent: {
     width: "100%",
-    maxWidth: 1180,
+    maxWidth: WideContentMaxWidth,
     alignSelf: "center",
-    paddingHorizontal: 24,
+    paddingHorizontal: 16,
   },
   desktopLayout: {
     width: "100%",
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: 24,
+    gap: 16,
   },
   desktopLeft: {
-    flex: 1.25,
-    minWidth: 420,
+    flex: 1.2,
+    minWidth: 360,
   },
   desktopRight: {
-    flex: 0.75,
-    minWidth: 300,
+    flex: 0.8,
+    minWidth: 280,
   },
-  desktopRightSticky:
-    Platform.OS === "web" ? ({ position: "sticky", top: 16 } as object) : {},
   scrollPadding: {
-    padding: 20,
+    padding: 16,
     paddingBottom: 40,
     width: "100%",
     maxWidth: DesktopMaxWidth,
     alignSelf: "center",
   },
+  exportButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 38,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: "#16A34A",
+  },
+  exportButtonBusy: { opacity: 0.5 },
+  exportButtonText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 24,
+    marginBottom: 12,
   },
-  headerTitle: { fontSize: 28, fontWeight: "bold", color: "#F8FAFC" },
+  headerTitle: { fontSize: 25, fontWeight: "800", color: "#F8FAFC" },
+  mobileFilterToggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#141B27",
+    borderWidth: 1,
+    borderColor: "#2A3445",
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 8,
+  },
+  mobileFilterTitle: {
+    color: "#F8FAFC",
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  mobileFilterSubtitle: {
+    color: "#94A3B8",
+    fontSize: 12,
+    marginTop: 2,
+  },
+  mobileFilterToggle: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "#111724",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   monthFilterCard: {
-    backgroundColor: "#1E293B",
-    borderRadius: 16,
-    padding: 12,
-    marginBottom: 16,
+    backgroundColor: "#141B27",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#2A3445",
+    padding: 10,
+    marginBottom: 12,
   },
   monthFilterRow: {
     flexDirection: "row",
@@ -861,13 +1117,13 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     justifyContent: "center",
     alignItems: "center",
   },
   monthArrowText: { color: "#F8FAFC", fontSize: 30, lineHeight: 32 },
   cardSummary: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 16,
     padding: 16,
     marginHorizontal: 24,
@@ -884,7 +1140,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   cardSummaryTotal: {
-    color: "#60A5FA",
+    color: "#22D3EE",
     fontSize: 18,
     fontWeight: "800",
   },
@@ -901,7 +1157,7 @@ const styles = StyleSheet.create({
   },
   cardDueList: {
     borderTopWidth: 1,
-    borderTopColor: "#334155",
+    borderTopColor: "#2A3445",
     marginTop: 8,
     paddingTop: 10,
   },
@@ -915,7 +1171,7 @@ const styles = StyleSheet.create({
     height: 44,
     marginHorizontal: 8,
     borderRadius: 12,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -925,32 +1181,60 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   searchInput: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     color: "#F8FAFC",
     height: 48,
     borderRadius: 12,
     paddingHorizontal: 14,
     marginTop: 12,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
   },
   filterRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 8,
     marginTop: 12,
   },
+  estadoPagoRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  estadoPagoChip: {
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#2A3445",
+    backgroundColor: "#111724",
+    justifyContent: "center",
+  },
+  estadoPagoChipActive: {
+    backgroundColor: "#0891B2",
+    borderColor: "#22D3EE",
+  },
+  estadoPagoText: {
+    color: "#94A3B8",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  estadoPagoTextActive: {
+    color: "#FFFFFF",
+  },
   clearFiltersBtn: {
+    marginLeft: "auto",
     height: 44,
     justifyContent: "center",
     paddingHorizontal: 8,
   },
-  clearFiltersText: { color: "#7FB0FF", fontSize: 14, fontWeight: "600" },
+  clearFiltersText: { color: "#22D3EE", fontSize: 14, fontWeight: "600" },
   chipsWrap: { marginTop: 12 },
   monthPickerModal: {
     width: "100%",
     maxWidth: ModalMaxWidth,
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 24,
     padding: 20,
   },
@@ -964,7 +1248,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -982,11 +1266,11 @@ const styles = StyleSheet.create({
     width: "31%",
     minHeight: 52,
     borderRadius: 12,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     justifyContent: "center",
     alignItems: "center",
   },
-  monthGridItemActive: { backgroundColor: "#3B82F6" },
+  monthGridItemActive: { backgroundColor: "#0891B2" },
   monthGridText: {
     color: "#94A3B8",
     fontSize: 15,
@@ -994,7 +1278,7 @@ const styles = StyleSheet.create({
   },
   monthGridTextActive: { color: "#FFFFFF" },
   chartCard: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 24,
     padding: 20,
     marginBottom: 16,
@@ -1011,7 +1295,7 @@ const styles = StyleSheet.create({
   statsRow: { flexDirection: "row", gap: 16, marginBottom: 24 },
   statCard: {
     flex: 1,
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     padding: 16,
     borderRadius: 16,
   },
@@ -1022,7 +1306,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   statLabel: { fontSize: 13, color: "#94A3B8" },
-  infoIcon: { fontSize: 12, color: "#3B82F6", fontWeight: "bold" },
+  infoIcon: { fontSize: 12, color: "#0891B2", fontWeight: "bold" },
   statValue: { fontSize: 18, fontWeight: "bold", color: "#F8FAFC" },
   sectionTitle: {
     fontSize: 20,
@@ -1035,12 +1319,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     padding: 16,
     borderRadius: 16,
     marginBottom: 12,
   },
-  cardLeft: { flexDirection: "row", alignItems: "center" },
+  cardLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    minWidth: 0,
+  },
+  cardTextBox: { flex: 1, minWidth: 0 },
   cardIcon: { fontSize: 24, marginRight: 16 },
   detailCardTitle: {
     fontSize: 16,
@@ -1049,7 +1339,13 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   cardSubtitle: { fontSize: 13, color: "#94A3B8" },
-  cardAmount: { fontSize: 16, fontWeight: "bold", color: "#EF4444" },
+  cardAmount: {
+    fontSize: 16,
+    fontWeight: "bold",
+    color: "#EF4444",
+    marginLeft: 12,
+    flexShrink: 0,
+  },
 
   /* Estilos del Modal Personalizado */
   modalOverlay: {
@@ -1060,7 +1356,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalContent: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 24,
     padding: 24,
     width: "100%",
@@ -1081,7 +1377,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   detailBox: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     borderRadius: 16,
     padding: 16,
     marginBottom: 24,
@@ -1092,7 +1388,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#1E293B",
+    borderBottomColor: "#171E2B",
   },
   detailLabel: { fontSize: 14, color: "#94A3B8", fontWeight: "500" },
   detailValue: {
@@ -1103,7 +1399,7 @@ const styles = StyleSheet.create({
     textAlign: "right",
   },
   btnCerrar: {
-    backgroundColor: "#3B82F6",
+    backgroundColor: "#0891B2",
     padding: 16,
     borderRadius: 12,
     alignItems: "center",

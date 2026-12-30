@@ -1,15 +1,24 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { Platform } from "react-native";
-import { Palette } from "../../constants/theme";
+import { Platform, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Sidebar from "../../components/Sidebar";
+import { Palette, WideContentMaxWidth } from "../../constants/theme";
 
 export default function TabsLayout() {
   const isWeb = Platform.OS === "web";
+  // Deja lugar para la barra inferior del celular (indicador de inicio / barra de Safari).
+  const insets = useSafeAreaInsets();
+
+  const { width } = useWindowDimensions();
+  const sidebar = isWeb && width >= 900;
 
   return (
     <Tabs
+      tabBar={sidebar ? (props) => <Sidebar {...props} /> : undefined}
       screenOptions={{
         headerShown: false,
+        tabBarPosition: sidebar ? "left" : "bottom",
 
         sceneStyle: {
           backgroundColor: Palette.background,
@@ -23,20 +32,21 @@ export default function TabsLayout() {
           borderTopColor: Palette.border,
           borderTopWidth: 1,
 
-          height: isWeb ? 72 : 64,
-          paddingTop: 8,
-          paddingBottom: isWeb ? 12 : 6,
+          // Alto compacto: la pestaña (ícono + texto) más la zona segura del celular.
+          height: (isWeb ? 56 : 49) + insets.bottom,
+          paddingTop: 0,
+          paddingBottom: insets.bottom,
 
           elevation: 0,
           shadowOpacity: 0,
 
-          ...(isWeb
+          ...((isWeb
             ? {
                 width: "100%",
-                maxWidth: 1180,
+                maxWidth: WideContentMaxWidth,
                 alignSelf: "center",
               }
-            : {}),
+            : {}) as object),
         },
 
         tabBarItemStyle: {
@@ -58,7 +68,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? "wallet" : "wallet-outline"}
-              size={22}
+              size={20}
               color={color}
             />
           ),
@@ -72,7 +82,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? "pie-chart" : "pie-chart-outline"}
-              size={22}
+              size={20}
               color={color}
             />
           ),
@@ -86,7 +96,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? "settings" : "settings-outline"}
-              size={22}
+              size={20}
               color={color}
             />
           ),

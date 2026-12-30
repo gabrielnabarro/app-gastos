@@ -1,12 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
 import { router } from "expo-router";
 import { useCallback, useState } from "react";
-import { useFocusEffect } from "@react-navigation/native";
 import {
   ActivityIndicator,
   FlatList,
   Image,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -15,6 +16,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../../supabase";
+import CardTypesSection from "../../components/CardTypesSection";
 import ModalCategoria, {
   CategoryFormValue,
 } from "../../components/ModalCategoria";
@@ -47,11 +49,15 @@ export default function ConfiguracionScreen() {
   const [accountEmail, setAccountEmail] = useState("");
   const [accountCreatedAt, setAccountCreatedAt] = useState("");
   const [accountAvatarUrl, setAccountAvatarUrl] = useState("");
+  const [activeTab, setActiveTab] = useState<"categorias" | "tarjetas">(
+    "categorias",
+  );
   const [categoryModalVisible, setCategoryModalVisible] = useState(false);
   const [categoryEditing, setCategoryEditing] =
     useState<CategoryFormValue | null>(null);
-  const [categoryToDelete, setCategoryToDelete] =
-    useState<Category | null>(null);
+  const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(
+    null,
+  );
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
 
   const cargarConfiguracion = useCallback(async () => {
@@ -69,9 +75,7 @@ export default function ConfiguracionScreen() {
           user.email?.split("@")[0] ||
           "Usuario",
       );
-      setAccountAvatarUrl(
-        metadata.avatar_url || metadata.picture || "",
-      );
+      setAccountAvatarUrl(metadata.avatar_url || metadata.picture || "");
       setAccountEmail(user.email || "");
       setAccountCreatedAt(
         user.created_at
@@ -164,7 +168,9 @@ export default function ConfiguracionScreen() {
       if (!user) return;
 
       if (value.id) {
-        const existing = categories.find((category) => category.id === value.id);
+        const existing = categories.find(
+          (category) => category.id === value.id,
+        );
         const isGlobal = !existing?.user_id;
 
         if (isGlobal) {
@@ -275,9 +281,7 @@ export default function ConfiguracionScreen() {
       } else {
         const { error } = await supabase
           .from("hidden_categories")
-          .insert([
-            { user_id: user.id, category_id: categoryToDelete.id },
-          ]);
+          .insert([{ user_id: user.id, category_id: categoryToDelete.id }]);
         if (error?.code !== "23505" && error) throw error;
       }
 
@@ -295,10 +299,39 @@ export default function ConfiguracionScreen() {
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color="#3B82F6" />
+        <ActivityIndicator size="large" color="#0891B2" />
       </View>
     );
   }
+
+  const tabs = (
+    <View style={styles.tabs}>
+      {[
+        { id: "categorias", label: "Categorías", icon: "pricetags-outline" },
+        { id: "tarjetas", label: "Tipos de tarjeta", icon: "card-outline" },
+      ].map((tab) => {
+        const activa = activeTab === tab.id;
+        return (
+          <TouchableOpacity
+            key={tab.id}
+            style={[styles.tab, activa && styles.tabActive]}
+            onPress={() => setActiveTab(tab.id as "categorias" | "tarjetas")}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activa }}
+          >
+            <Ionicons
+              name={tab.icon as keyof typeof Ionicons.glyphMap}
+              size={17}
+              color={activa ? "#FFFFFF" : "#94A3B8"}
+            />
+            <Text style={[styles.tabText, activa && styles.tabTextActive]}>
+              {tab.label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
 
   return (
     <SafeAreaView style={styles.container}>
@@ -337,56 +370,67 @@ export default function ConfiguracionScreen() {
           </View>
 
           <View style={styles.desktopCategories}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Categorías</Text>
-              <TouchableOpacity
-                style={styles.addButton}
-                onPress={abrirNuevaCategoria}
-                accessibilityLabel="Nueva categoría"
-              >
-                <Ionicons name="add" size={22} color="#FFFFFF" />
-              </TouchableOpacity>
-            </View>
-            <FlatList
-              data={categories}
-              keyExtractor={(category) => category.id}
-              showsVerticalScrollIndicator
-              contentContainerStyle={styles.desktopCategoryList}
-              renderItem={({ item }) => (
-          <View style={styles.categoryRow}>
-            <View style={styles.categoryInfo}>
-              <Text style={styles.categoryIcon}>{item.icon || "📝"}</Text>
-              <View>
-                <Text style={styles.categoryName}>{item.name}</Text>
-                <Text style={styles.categoryType}>
-                  {item.user_id ? "Personal" : "General"}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.categoryActions}>
-              <TouchableOpacity
-                style={styles.iconButton}
-                onPress={() => abrirEditarCategoria(item)}
-                accessibilityLabel={`Editar categoría ${item.name}`}
-              >
-                <Ionicons name="pencil" size={17} color="#3B82F6" />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.iconButton, styles.deleteButton]}
-                onPress={() => confirmarEliminarCategoria(item)}
-                accessibilityLabel={`Eliminar categoría ${item.name}`}
-              >
-                <Ionicons name="trash" size={17} color="#EF4444" />
-              </TouchableOpacity>
-            </View>
-          </View>
-              )}
-            />
+            {tabs}
+            {activeTab === "tarjetas" ? (
+              <ScrollView showsVerticalScrollIndicator>
+                <CardTypesSection />
+              </ScrollView>
+            ) : (
+              <>
+                <View style={styles.sectionHeader}>
+                  <Text style={styles.sectionTitle}>Categorías</Text>
+                  <TouchableOpacity
+                    style={styles.addButton}
+                    onPress={abrirNuevaCategoria}
+                    accessibilityLabel="Nueva categoría"
+                  >
+                    <Ionicons name="add" size={22} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
+                <FlatList
+                  data={categories}
+                  keyExtractor={(category) => category.id}
+                  showsVerticalScrollIndicator
+                  contentContainerStyle={styles.desktopCategoryList}
+                  renderItem={({ item }) => (
+                    <View style={styles.categoryRow}>
+                      <View style={styles.categoryInfo}>
+                        <Text style={styles.categoryIcon}>
+                          {item.icon || "📝"}
+                        </Text>
+                        <View>
+                          <Text style={styles.categoryName}>{item.name}</Text>
+                          <Text style={styles.categoryType}>
+                            {item.user_id ? "Personal" : "General"}
+                          </Text>
+                        </View>
+                      </View>
+                      <View style={styles.categoryActions}>
+                        <TouchableOpacity
+                          style={styles.iconButton}
+                          onPress={() => abrirEditarCategoria(item)}
+                          accessibilityLabel={`Editar categoría ${item.name}`}
+                        >
+                          <Ionicons name="pencil" size={17} color="#0891B2" />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.iconButton, styles.deleteButton]}
+                          onPress={() => confirmarEliminarCategoria(item)}
+                          accessibilityLabel={`Eliminar categoría ${item.name}`}
+                        >
+                          <Ionicons name="trash" size={17} color="#EF4444" />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  )}
+                />
+              </>
+            )}
           </View>
         </View>
       ) : (
         <FlatList
-          data={categories}
+          data={activeTab === "categorias" ? categories : []}
           keyExtractor={(category) => category.id}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.list}
@@ -414,16 +458,21 @@ export default function ConfiguracionScreen() {
                   <Text style={styles.accountValue}>{accountCreatedAt}</Text>
                 </View>
               </View>
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Categorías</Text>
-                <TouchableOpacity
-                  style={styles.addButton}
-                  onPress={abrirNuevaCategoria}
-                  accessibilityLabel="Nueva categoría"
-                >
-                  <Ionicons name="add" size={22} color="#FFFFFF" />
-                </TouchableOpacity>
-              </View>
+              {tabs}
+              {activeTab === "tarjetas" ? (
+                <CardTypesSection />
+              ) : (
+                <View style={styles.sectionHeader}>
+                  <Text style={styles.sectionTitle}>Categorías</Text>
+                  <TouchableOpacity
+                    style={styles.addButton}
+                    onPress={abrirNuevaCategoria}
+                    accessibilityLabel="Nueva categoría"
+                  >
+                    <Ionicons name="add" size={22} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
+              )}
             </>
           }
           renderItem={({ item }) => (
@@ -443,7 +492,7 @@ export default function ConfiguracionScreen() {
                   onPress={() => abrirEditarCategoria(item)}
                   accessibilityLabel={`Editar categoría ${item.name}`}
                 >
-                  <Ionicons name="pencil" size={17} color="#3B82F6" />
+                  <Ionicons name="pencil" size={17} color="#0891B2" />
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.iconButton, styles.deleteButton]}
@@ -496,24 +545,24 @@ export default function ConfiguracionScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0F172A" },
+  container: { flex: 1, backgroundColor: "#111724" },
   center: { justifyContent: "center", alignItems: "center" },
   desktopLayout: {
     flex: 1,
     width: "100%",
-    maxWidth: 1180,
+    maxWidth: 980,
     alignSelf: "center",
     flexDirection: "row",
-    gap: 24,
-    padding: 24,
+    gap: 16,
+    padding: 16,
   },
   desktopProfile: {
     flex: 0.75,
-    minWidth: 300,
+    minWidth: 280,
   },
   desktopCategories: {
     flex: 1.25,
-    minWidth: 420,
+    minWidth: 360,
   },
   desktopCategoryList: {
     paddingBottom: 40,
@@ -534,7 +583,7 @@ const styles = StyleSheet.create({
   accountCard: {
     flexDirection: "row",
     alignItems: "flex-start",
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 18,
     padding: 16,
     marginBottom: 24,
@@ -543,7 +592,7 @@ const styles = StyleSheet.create({
     width: 54,
     height: 54,
     borderRadius: 27,
-    backgroundColor: "#334155",
+    backgroundColor: "#2A3445",
     justifyContent: "center",
     alignItems: "center",
     marginRight: 14,
@@ -576,6 +625,26 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
   },
+  tabs: {
+    flexDirection: "row",
+    backgroundColor: "#171E2B",
+    borderRadius: 14,
+    padding: 4,
+    gap: 4,
+    marginBottom: 16,
+  },
+  tab: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  tabActive: { backgroundColor: "#0891B2" },
+  tabText: { color: "#94A3B8", fontSize: 14, fontWeight: "600" },
+  tabTextActive: { color: "#FFFFFF" },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -591,7 +660,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#3B82F6",
+    backgroundColor: "#0891B2",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -599,7 +668,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 14,
     padding: 14,
     marginBottom: 10,
@@ -621,7 +690,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#334155",
+    backgroundColor: "#2A3445",
     justifyContent: "center",
     alignItems: "center",
   },

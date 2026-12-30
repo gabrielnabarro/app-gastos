@@ -31,6 +31,11 @@ interface CategoryFilterProps {
   wide: boolean;
   /** Estilos extra para el botón (por ejemplo, otro color de fondo). */
   style?: StyleProp<ViewStyle>;
+  /** Texto del botón y título del panel (por defecto "Categorías"). */
+  label?: string;
+  searchPlaceholder?: string;
+  /** Muestra el buscador dentro del panel. Por defecto, según el tamaño de la lista. */
+  searchable?: boolean;
 }
 
 const POPOVER_WIDTH = 300;
@@ -42,6 +47,9 @@ export default function CategoryFilter({
   onChange,
   wide,
   style,
+  label = "Categorías",
+  searchPlaceholder = "Buscar categoría",
+  searchable,
 }: CategoryFilterProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -85,7 +93,7 @@ export default function CategoryFilter({
   const visibles = categorias.filter((c) =>
     c.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
-  const mostrarBuscador = !wide || categorias.length > 6;
+  const mostrarBuscador = searchable ?? (!wide || categorias.length > 6);
   const activas = selectedIds.length;
 
   const lista = (
@@ -117,7 +125,7 @@ export default function CategoryFilter({
         );
       })}
       {visibles.length === 0 ? (
-        <Text style={styles.emptyText}>No hay categorías con ese nombre.</Text>
+        <Text style={styles.emptyText}>No hay resultados.</Text>
       ) : null}
     </ScrollView>
   );
@@ -125,7 +133,7 @@ export default function CategoryFilter({
   const buscador = mostrarBuscador ? (
     <TextInput
       style={styles.search}
-      placeholder="Buscar categoría"
+      placeholder={searchPlaceholder}
       placeholderTextColor="#94A3B8"
       value={query}
       onChangeText={setQuery}
@@ -139,11 +147,12 @@ export default function CategoryFilter({
         style={[styles.trigger, activas > 0 && styles.triggerOn, style]}
         onPress={abrir}
         accessibilityRole="button"
-        accessibilityLabel="Filtrar por categorías"
+        accessibilityLabel={`Filtrar por ${label.toLowerCase()}`}
         accessibilityState={{ expanded: open }}
       >
         <Text style={styles.triggerText}>
-          Categorías{activas > 0 ? ` (${activas})` : ""}
+          {label}
+          {activas > 0 ? ` (${activas})` : ""}
         </Text>
         <Text style={styles.triggerChevron}>{open ? "▴" : "▾"}</Text>
       </Pressable>
@@ -192,7 +201,7 @@ export default function CategoryFilter({
               >
                 <View style={styles.handle} />
                 <View style={styles.sheetHeader}>
-                  <Text style={styles.sheetTitle}>Categorías</Text>
+                  <Text style={styles.sheetTitle}>{label}</Text>
                   <Pressable
                     onPress={() => actualizar([])}
                     accessibilityRole="button"
@@ -269,10 +278,10 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 12,
     borderRadius: 16,
-    backgroundColor: "#1D3A6B",
+    backgroundColor: "#0F3D49",
   },
-  chipText: { color: "#BFD8FF", fontSize: 13, fontWeight: "600" },
-  chipX: { color: "#BFD8FF", fontSize: 11, fontWeight: "bold" },
+  chipText: { color: "#A5F3FC", fontSize: 13, fontWeight: "600" },
+  chipX: { color: "#A5F3FC", fontSize: 11, fontWeight: "bold" },
   trigger: {
     height: 44,
     flexDirection: "row",
@@ -280,11 +289,11 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 16,
     borderRadius: 12,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
   },
-  triggerOn: { borderColor: "#3B82F6" },
+  triggerOn: { borderColor: "#0891B2" },
   triggerText: { color: "#F8FAFC", fontSize: 14, fontWeight: "600" },
   triggerChevron: { color: "#94A3B8", fontSize: 12 },
 
@@ -295,13 +304,13 @@ const styles = StyleSheet.create({
     backgroundColor: "#243349",
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
     padding: 12,
   },
   listWide: { maxHeight: 280 },
   clearRow: {
     borderTopWidth: 1,
-    borderTopColor: "#334155",
+    borderTopColor: "#2A3445",
     marginTop: 8,
     paddingTop: 12,
     paddingHorizontal: 8,
@@ -314,7 +323,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   sheet: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
@@ -339,7 +348,7 @@ const styles = StyleSheet.create({
   applyBtn: {
     height: 52,
     borderRadius: 12,
-    backgroundColor: "#3B82F6",
+    backgroundColor: "#0891B2",
     alignItems: "center",
     justifyContent: "center",
     marginTop: 16,
@@ -349,9 +358,9 @@ const styles = StyleSheet.create({
   search: {
     height: 44,
     borderRadius: 12,
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
     color: "#F8FAFC",
     paddingHorizontal: 14,
     marginBottom: 8,
@@ -372,11 +381,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  checkboxOn: { backgroundColor: "#3B82F6", borderColor: "#3B82F6" },
+  checkboxOn: { backgroundColor: "#0891B2", borderColor: "#0891B2" },
   checkMark: { color: "#FFFFFF", fontSize: 12, fontWeight: "bold" },
   optionIcon: { fontSize: 18 },
   optionName: { flex: 1, color: "#F8FAFC", fontSize: 15 },
   optionCount: { color: "#94A3B8", fontSize: 13 },
-  clearText: { color: "#7FB0FF", fontSize: 14, fontWeight: "600" },
+  clearText: { color: "#22D3EE", fontSize: 14, fontWeight: "600" },
   emptyText: { color: "#94A3B8", textAlign: "center", paddingVertical: 12 },
 });

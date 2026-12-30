@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
   },
   keyboardAvoiding: { width: "100%", maxWidth: ModalMaxWidth },
   content: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 24,
     padding: 24,
   },
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   input: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     color: "#F8FAFC",
     padding: 16,
     borderRadius: 12,
@@ -144,8 +144,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
   },
-  cancel: { backgroundColor: "#334155" },
-  save: { backgroundColor: "#3B82F6" },
+  cancel: { backgroundColor: "#2A3445" },
+  save: { backgroundColor: "#0891B2" },
   cancelText: { color: "#F8FAFC", fontWeight: "600" },
   saveText: { color: "#FFFFFF", fontWeight: "bold" },
 });

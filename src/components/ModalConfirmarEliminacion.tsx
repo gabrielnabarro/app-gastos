@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalContent: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     width: "100%",
     maxWidth: ModalMaxWidth,
     borderRadius: 24,
@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
   },
   modalButtons: { flexDirection: "row", gap: 12, marginTop: 8 },
   btn: { flex: 1, padding: 16, borderRadius: 12, alignItems: "center" },
-  btnCancel: { backgroundColor: "#334155" },
+  btnCancel: { backgroundColor: "#2A3445" },
   btnTextCancel: { color: "#F8FAFC", fontWeight: "600" },
   btnTextSave: { color: "#FFF", fontWeight: "bold" },
 });
