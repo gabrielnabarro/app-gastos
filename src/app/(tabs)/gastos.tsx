@@ -31,22 +31,23 @@ import ModalConfirmarEliminacion from "../../components/ModalConfirmarEliminacio
 import ModalDetalleGasto from "../../components/ModalDetalleGasto";
 import ModalGastosFijos from "../../components/ModalGastosFijos";
 import ModalNuevoGasto from "../../components/ModalNuevoGasto";
+import MonthlyBarChart from "../../components/MonthlyBarChart";
 import {
   CREDIT_METHOD_ID,
   getPaymentMethodId,
   getPaymentMethodName,
   PAYMENT_METHODS,
 } from "../../constants/paymentMethods";
-import { DesktopMaxWidth, WideContentMaxWidth } from "../../constants/theme";
+import { DesktopMaxWidth } from "../../constants/theme";
 import { useCardPayments } from "../../hooks/useCardPayments";
 import { useCardTypes } from "../../hooks/useCardTypes";
+import { syncCardPaymentReminders } from "../../utils/cardPaymentReminders";
 import {
   addMonthsToKey,
   buildCreditStatements,
 } from "../../utils/creditCardStatements";
 import { matchesSearch } from "../../utils/expenseSearch";
 import { getMonthBounds, getMonthKey, getMonthLabel } from "../../utils/month";
-import { syncCardPaymentReminders } from "../../utils/cardPaymentReminders";
 
 // 1. IMPORTAMOS NUESTRO CUSTOM HOOK Y SUS INTERFACES
 import {
@@ -90,16 +91,16 @@ interface Transaction {
 // Colores bien distintos entre sí (tonos separados) para que las categorías
 // se distingan en la torta y en la leyenda.
 const COLORS = [
-  "#3B82F6", // azul
-  "#F59E0B", // ámbar
-  "#EC4899", // rosa
-  "#10B981", // verde esmeralda
-  "#8B5CF6", // violeta
-  "#EF4444", // rojo
-  "#06B6D4", // celeste
-  "#84CC16", // lima
-  "#F97316", // naranja
-  "#D946EF", // fucsia
+  "#19C8E6",
+  "#FF8A14",
+  "#9B5CF6",
+  "#13D67A",
+  "#F43F6E",
+  "#FACC15",
+  "#C45BD6",
+  "#84CC16",
+  "#60A5FA",
+  "#F87171",
 ];
 
 const toLocalISODate = (d: Date) =>
@@ -124,7 +125,7 @@ export default function GastosScreen() {
     width >= 900
       ? 24
       : width > DesktopMaxWidth
-        ? Math.max(24, (width - DesktopMaxWidth) / 2 - 76)
+        ? Math.max(24, (width - DesktopMaxWidth) / 2 - 140)
         : 24;
 
   const [listaGastos, setListaGastos] = useState<Transaction[]>([]);
@@ -183,7 +184,8 @@ export default function GastosScreen() {
   } = useCardPayments();
 
   useEffect(() => {
-    if (Platform.OS === "web" || Object.keys(paymentDueDays).length === 0) return;
+    if (Platform.OS === "web" || Object.keys(paymentDueDays).length === 0)
+      return;
     syncCardPaymentReminders(paymentDueDays, resumenPago).catch(() => {});
   }, [paymentDueDays, pagosResumen]);
 
@@ -595,7 +597,7 @@ export default function GastosScreen() {
 
   const obtenerColorCategoria = (catName: string) => {
     const index = categorias.findIndex((c) => c.name === catName);
-    return index !== -1 ? COLORS[index % COLORS.length] : "#334155";
+    return index !== -1 ? COLORS[index % COLORS.length] : "#2A3445";
   };
 
   const abrirDetalleGasto = (gasto: Transaction) => {
@@ -866,7 +868,7 @@ export default function GastosScreen() {
           value: gastosAgrupados[catName],
           color: obtenerColorCategoria(catName),
         }))
-      : [{ value: 1, color: "#334155" }];
+      : [{ value: 1, color: "#2A3445" }];
 
   const totalFiltrado = gastosFiltrados.reduce(
     (acc, curr) => acc + Number(curr.amount),
@@ -931,7 +933,7 @@ export default function GastosScreen() {
   if (loading) {
     return (
       <View style={[styles.container, styles.centerAll]}>
-        <ActivityIndicator size="large" color="#3B82F6" />
+        <ActivityIndicator size="large" color="#0891B2" />
       </View>
     );
   }
@@ -993,7 +995,7 @@ export default function GastosScreen() {
   const hayMesAnterior = gastosMesAnterior.length > 0;
   const variacion = totalMesAnterior - totalFiltrado;
   const variacionColor =
-    variacion > 0 ? "#4ADE80" : variacion < 0 ? "#F87171" : "#FFFFFF";
+    variacion > 0 ? "#2EE59D" : variacion < 0 ? "#F87171" : "#FFFFFF";
   const variacionTexto = `${variacion > 0 ? "+" : variacion < 0 ? "-" : ""}$${Math.abs(
     Math.round(variacion),
   ).toLocaleString("es-AR")}`;
@@ -1003,36 +1005,28 @@ export default function GastosScreen() {
 
   const profileHeader = (
     <View style={styles.headerRow}>
-      <View style={styles.profileIdentity}>
-        {accountAvatarUrl ? (
-          <Image
-            source={{ uri: accountAvatarUrl }}
-            style={styles.profileAvatar}
-          />
-        ) : (
-          <View style={styles.profileAvatarFallback}>
-            <Text style={styles.profileAvatarInitial}>
-              {accountName.charAt(0).toUpperCase() || "U"}
+      {!isDesktopLayout && (
+        <View style={styles.profileIdentity}>
+          {accountAvatarUrl ? (
+            <Image
+              source={{ uri: accountAvatarUrl }}
+              style={styles.profileAvatar}
+            />
+          ) : (
+            <View style={styles.profileAvatarFallback}>
+              <Text style={styles.profileAvatarInitial}>
+                {accountName.charAt(0).toUpperCase() || "U"}
+              </Text>
+            </View>
+          )}
+          <View style={styles.profileText}>
+            <Text style={styles.profileName} numberOfLines={1}>
+              {accountName}
             </Text>
+            <Text style={styles.profileSubtitle}>Gastos</Text>
           </View>
-        )}
-        <View style={styles.profileText}>
-          <Text style={styles.profileName} numberOfLines={1}>
-            {accountName}
-          </Text>
-          <Text style={styles.profileSubtitle}>Gastos</Text>
         </View>
-      </View>
-      <TouchableOpacity
-        style={[styles.refreshButton, actualizando && styles.refreshButtonBusy]}
-        onPress={actualizarApp}
-        disabled={actualizando}
-        accessibilityRole="button"
-        accessibilityLabel="Actualizar"
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      >
-        <Ionicons name="refresh-outline" size={18} color="#CBD5E1" />
-      </TouchableOpacity>
+      )}
     </View>
   );
 
@@ -1042,62 +1036,74 @@ export default function GastosScreen() {
       <Text style={styles.chartSubtitle}>
         Por categoría · {getMonthLabel(mesActualKey)}
       </Text>{" "}
-      <PieChart
-        data={pieData}
-        donut
-        sectionAutoFocus
-        strokeWidth={3}
-        strokeColor="#1E293B"
-        radius={isDesktopLayout ? 110 : 90}
-        innerRadius={isDesktopLayout ? 76 : 60}
-        innerCircleColor={"#1E293B"}
-        centerLabelComponent={() => {
-          const texto = ocultarTotal
-            ? "••••••"
-            : `$${totalFiltrado.toLocaleString("es-AR")}`;
-          const diametroInterior = (isDesktopLayout ? 76 : 60) * 2 - 24;
-          // El monto se achica para entrar siempre dentro del círculo.
-          const fontSize = Math.max(
-            11,
-            Math.min(
-              22,
-              Math.floor(diametroInterior / (Math.max(texto.length, 6) * 0.62)),
-            ),
-          );
-          return (
-            <View style={styles.centerLabel}>
-              <Text
-                style={[styles.centerLabelValue, { fontSize }]}
-                numberOfLines={1}
-              >
-                {texto}
-              </Text>
-              <Text style={styles.centerLabelText}>Total</Text>
-            </View>
-          );
-        }}
-      />
-      {Object.keys(gastosAgrupados).length > 0 && (
-        <View style={styles.leyendaContainer}>
-          {Object.keys(gastosAgrupados).map((catName) => (
-            <View key={catName} style={styles.leyendaItem}>
-              <View
-                style={[
-                  styles.colorIndicatorSmall,
-                  { backgroundColor: obtenerColorCategoria(catName) },
-                ]}
-              />
-              <Text style={styles.leyendaText}>{catName}</Text>
-            </View>
-          ))}
-        </View>
-      )}
+      <View style={styles.donutRow}>
+        <PieChart
+          data={pieData}
+          donut
+          sectionAutoFocus
+          strokeWidth={3}
+          strokeColor="#171E2B"
+          radius={isDesktopLayout ? 110 : 90}
+          innerRadius={isDesktopLayout ? 76 : 60}
+          innerCircleColor={"#171E2B"}
+          centerLabelComponent={() => {
+            const texto = ocultarTotal
+              ? "••••••"
+              : `$${totalFiltrado.toLocaleString("es-AR")}`;
+            const diametroInterior = (isDesktopLayout ? 76 : 60) * 2 - 24;
+            // El monto se achica para entrar siempre dentro del círculo.
+            const fontSize = Math.max(
+              11,
+              Math.min(
+                22,
+                Math.floor(
+                  diametroInterior / (Math.max(texto.length, 6) * 0.62),
+                ),
+              ),
+            );
+            return (
+              <View style={styles.centerLabel}>
+                <Text
+                  style={[styles.centerLabelValue, { fontSize }]}
+                  numberOfLines={1}
+                >
+                  {texto}
+                </Text>
+                <Text style={styles.centerLabelText}>Total</Text>
+              </View>
+            );
+          }}
+        />
+        {Object.keys(gastosAgrupados).length > 0 && (
+          <View style={styles.leyendaContainer}>
+            {Object.keys(gastosAgrupados).map((catName) => (
+              <View key={catName} style={styles.leyendaItem}>
+                <View
+                  style={[
+                    styles.colorIndicatorSmall,
+                    { backgroundColor: obtenerColorCategoria(catName) },
+                  ]}
+                />
+                <Text style={styles.leyendaText}>{catName}</Text>
+                <Text style={styles.leyendaPct}>
+                  {totalFiltrado > 0
+                    ? Math.round(
+                        (gastosAgrupados[catName] / totalFiltrado) * 100,
+                      )
+                    : 0}
+                  %
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
     </View>
   );
 
   const summaryCard = (
     <LinearGradient
-      colors={["#2563EB", "#4F46E5", "#7C3AED"]}
+      colors={["#1B2433", "#151C29"]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={styles.summaryCard}
@@ -1139,6 +1145,15 @@ export default function GastosScreen() {
               })}`}
         </Text>
         <TouchableOpacity
+          style={[styles.summaryIcon, actualizando && styles.refreshButtonBusy]}
+          onPress={actualizarApp}
+          disabled={actualizando}
+          accessibilityRole="button"
+          accessibilityLabel="Actualizar"
+        >
+          <Ionicons name="refresh-outline" size={20} color="#FFFFFF" />
+        </TouchableOpacity>
+        <TouchableOpacity
           style={styles.summaryIcon}
           onPress={toggleOcultarTotal}
           accessibilityRole="button"
@@ -1150,20 +1165,6 @@ export default function GastosScreen() {
             color="#FFFFFF"
           />
         </TouchableOpacity>
-      </View>
-
-      <View style={styles.summaryDivider} />
-
-      <View style={styles.summaryBottom}>
-        <View>
-          <Text style={styles.summarySmallLabel}>Movimientos</Text>
-          <Text style={styles.summarySmallValue}>{gastosFiltrados.length}</Text>
-        </View>
-
-        <View style={styles.summaryBottomRight}>
-          <Ionicons name="calendar-outline" size={16} color="#DBEAFE" />
-          <Text style={styles.summaryPeriod}>Período mensual</Text>
-        </View>
       </View>
     </LinearGradient>
   );
@@ -1273,6 +1274,38 @@ export default function GastosScreen() {
       }));
   })();
 
+  const totalesPorMes: Record<string, number> = {};
+  historial.forEach((g) => {
+    const key = g.date.slice(0, 7);
+    if (key < mesActualKey)
+      totalesPorMes[key] = (totalesPorMes[key] || 0) + Number(g.amount);
+  });
+  totalesPorMes[mesActualKey] = listaGastos.reduce(
+    (acc, g) => acc + Number(g.amount),
+    0,
+  );
+  const ultimosMeses = Object.keys(totalesPorMes)
+    .sort()
+    .slice(-6)
+    .map((key) => ({
+      key,
+      label: [
+        "Ene",
+        "Feb",
+        "Mar",
+        "Abr",
+        "May",
+        "Jun",
+        "Jul",
+        "Ago",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dic",
+      ][Number(key.slice(5, 7)) - 1],
+      value: totalesPorMes[key],
+    }));
+
   const historialSection =
     mesesHistorial.length === 0 ? null : (
       <View style={styles.historyContainer}>
@@ -1324,27 +1357,40 @@ export default function GastosScreen() {
           contentContainerStyle={styles.desktopScroll}
         >
           <View style={styles.desktopLayout}>
-            <View style={styles.desktopLeft}>
-              {profileHeader}
-              {summaryCard}
-              {fixedCard}
-              {categoryFilters}
-              {mesActualAbierto ? (
-                gastosFiltrados.length === 0 ? (
-                  <Text style={styles.emptyText}>
-                    No se encontraron transacciones.
-                  </Text>
-                ) : (
-                  gastosFiltrados.map((item) => (
-                    <View key={item.id}>{renderItem({ item })}</View>
-                  ))
-                )
-              ) : null}
-              {historialSection}
-            </View>
-            <View style={styles.desktopRight}>
-              {chartPanel}
-              {creditSummary}
+            {summaryCard}
+            <View style={styles.desktopRow}>
+              <View style={styles.desktopLeft}>
+                {chartPanel}
+                <View>
+                  {categoryFilters}
+                  {mesActualAbierto ? (
+                    gastosFiltrados.length === 0 ? (
+                      <Text style={styles.emptyText}>
+                        No se encontraron transacciones.
+                      </Text>
+                    ) : (
+                      gastosFiltrados.map((item) => (
+                        <View key={item.id}>{renderItem({ item })}</View>
+                      ))
+                    )
+                  ) : null}
+                  {historialSection}
+                </View>
+              </View>
+              <View style={styles.desktopRight}>
+                {fixedCard}
+                {creditSummary}
+                <View style={styles.chartContainer}>
+                  <Text style={styles.chartTitle}>Últimos meses</Text>
+                  <View style={styles.fullWidth}>
+                    <MonthlyBarChart
+                      data={ultimosMeses}
+                      selectedKey={mesActualKey}
+                      onSelect={() => {}}
+                    />
+                  </View>
+                </View>
+              </View>
             </View>
           </View>
         </ScrollView>
@@ -1514,7 +1560,7 @@ export default function GastosScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0B1120",
+    backgroundColor: "#0B1019",
   },
 
   centerAll: {
@@ -1532,24 +1578,30 @@ const styles = StyleSheet.create({
 
   desktopLayout: {
     width: "100%",
-    maxWidth: WideContentMaxWidth,
+    maxWidth: "100%",
     alignSelf: "center",
-    flexDirection: "row",
-    alignItems: "flex-start",
     gap: 16,
-    paddingHorizontal: 16,
+    paddingHorizontal: 24,
     paddingTop: 16,
   },
-
-  desktopLeft: {
-    flex: 1.2,
-    minWidth: 360,
-    flexDirection: "column",
+  desktopRow: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
+  desktopLeft: { flex: 1.5, minWidth: 0, gap: 16 },
+  desktopRight: { flex: 1, minWidth: 0, gap: 16 },
+  donutRow: {
+    width: "100%",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 20,
   },
-  desktopRight: {
-    flex: 0.8,
-    minWidth: 280,
+  leyendaPct: {
+    color: "#F8FAFC",
+    fontWeight: "700",
+    marginLeft: "auto",
+    paddingLeft: 12,
   },
+  fullWidth: { width: "100%" },
 
   desktopScroll: {
     flexGrow: 1,
@@ -1584,7 +1636,7 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 23,
-    backgroundColor: "#334155",
+    backgroundColor: "#2A3445",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -1623,14 +1675,16 @@ const styles = StyleSheet.create({
   // TARJETA DE RESUMEN
   summaryCard: {
     borderRadius: 22,
-    padding: 22,
-    marginBottom: 22,
+    padding: 16,
+    marginBottom: 16,
     overflow: "hidden",
-    shadowColor: "#4F46E5",
+    shadowColor: "#0E7490",
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.22,
     shadowRadius: 16,
     elevation: 6,
+    borderWidth: 1,
+    borderColor: "#2A3445",
   },
 
   summaryTop: {
@@ -1640,7 +1694,7 @@ const styles = StyleSheet.create({
   },
 
   summaryEyebrow: {
-    color: "#DBEAFE",
+    color: "#CFFAFE",
     fontSize: 11,
     fontWeight: "800",
     letterSpacing: 1.4,
@@ -1655,18 +1709,18 @@ const styles = StyleSheet.create({
   },
 
   summaryIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     backgroundColor: "rgba(255,255,255,0.16)",
     alignItems: "center",
     justifyContent: "center",
   },
 
   summaryLabel: {
-    color: "#DBEAFE",
+    color: "#CFFAFE",
     fontSize: 13,
-    marginTop: 24,
+    marginTop: 8,
   },
 
   summaryAmount: {
@@ -1676,45 +1730,9 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
 
-  summaryDivider: {
-    height: 1,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    marginVertical: 18,
-  },
-
-  summaryBottom: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
-  summarySmallLabel: {
-    color: "#DBEAFE",
-    fontSize: 12,
-  },
-
-  summarySmallValue: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "700",
-    marginTop: 3,
-  },
-
-  summaryBottomRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-  },
-
-  summaryPeriod: {
-    color: "#DBEAFE",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-
   // GRÁFICO
   chartContainer: {
-    backgroundColor: "#172338",
+    backgroundColor: "#171E2B",
     borderRadius: 24,
     padding: 24,
     alignItems: "center",
@@ -1729,16 +1747,6 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
 
-  refreshButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#1E293B",
-    borderWidth: 1,
-    borderColor: "#334155",
-    alignItems: "center",
-    justifyContent: "center",
-  },
   refreshButtonBusy: { opacity: 0.5 },
 
   variationBox: {
@@ -1753,7 +1761,7 @@ const styles = StyleSheet.create({
   },
   variationAmount: { fontSize: 16, fontWeight: "800" },
   variationCaption: {
-    color: "#DBEAFE",
+    color: "#CFFAFE",
     fontSize: 10,
     fontWeight: "600",
     marginTop: 1,
@@ -1764,8 +1772,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
-    marginTop: 5,
+    gap: 8,
+    marginTop: 2,
   },
   summaryAmountValue: {
     flex: 1,
@@ -1798,11 +1806,12 @@ const styles = StyleSheet.create({
   },
 
   leyendaContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
     justifyContent: "center",
-    marginTop: 24,
     gap: 12,
+    flexDirection: "column",
+    flexWrap: "nowrap",
+    minWidth: 150,
+    marginTop: 0,
   },
 
   leyendaItem: {
@@ -1824,7 +1833,7 @@ const styles = StyleSheet.create({
 
   // BUSCADOR Y FILTROS
   searchInput: {
-    backgroundColor: "#172338",
+    backgroundColor: "#171E2B",
     color: "#F8FAFC",
     padding: 16,
     borderRadius: 15,
@@ -1843,7 +1852,7 @@ const styles = StyleSheet.create({
   },
 
   filterTrigger: {
-    backgroundColor: "#1E2D45",
+    backgroundColor: "#1E2736",
   },
 
   clearFiltersBtn: {
@@ -1854,7 +1863,7 @@ const styles = StyleSheet.create({
   },
 
   clearFiltersText: {
-    color: "#78A9FF",
+    color: "#22D3EE",
     fontSize: 14,
     fontWeight: "600",
   },
@@ -1865,7 +1874,7 @@ const styles = StyleSheet.create({
 
   // RESUMEN DE TARJETAS
   cardSummary: {
-    backgroundColor: "#172338",
+    backgroundColor: "#171E2B",
     borderRadius: 18,
     padding: 18,
     marginBottom: 16,
@@ -1887,7 +1896,7 @@ const styles = StyleSheet.create({
   },
 
   cardSummaryTotal: {
-    color: "#78A9FF",
+    color: "#22D3EE",
     fontSize: 18,
     fontWeight: "800",
   },
@@ -1911,7 +1920,7 @@ const styles = StyleSheet.create({
 
   cardDueList: {
     borderTopWidth: 1,
-    borderTopColor: "#334155",
+    borderTopColor: "#2A3445",
     marginTop: 8,
     paddingTop: 10,
   },
@@ -1954,7 +1963,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 16,
     paddingVertical: 14,
     paddingHorizontal: 16,
@@ -1972,7 +1981,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#172338",
+    backgroundColor: "#171E2B",
     padding: 18,
     borderRadius: 18,
     marginBottom: 12,
@@ -2046,22 +2055,26 @@ const styles = StyleSheet.create({
     position: "absolute",
     bottom: 24,
     right: 24,
-    gap: 16,
     alignItems: "center",
+    flexDirection: "row-reverse",
+    gap: 2,
+    padding: 4,
+    borderRadius: 40,
+    backgroundColor: "#13C7C1",
   },
 
   fab: {
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: "#4F8CFF",
     justifyContent: "center",
     alignItems: "center",
-    elevation: 5,
-    shadowColor: "#4F8CFF",
+    shadowColor: "#0891B2",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
     shadowRadius: 8,
+    backgroundColor: "#13C7C1",
+    elevation: 0,
+    shadowOpacity: 0,
   },
 
   fabIcon: {
@@ -2074,14 +2087,14 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: "#8B5CF6",
     justifyContent: "center",
     alignItems: "center",
-    elevation: 5,
     shadowColor: "#8B5CF6",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
     shadowRadius: 8,
+    backgroundColor: "#1FCF9B",
+    elevation: 0,
+    shadowOpacity: 0,
   },
 
   fabRecording: {
@@ -2091,11 +2104,11 @@ const styles = StyleSheet.create({
 
   voiceStatusBadge: {
     position: "absolute",
-    right: 72,
-    top: 12,
-    backgroundColor: "#1E2D45",
+    right: 0,
+    bottom: 76,
+    backgroundColor: "#1E2736",
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
@@ -2125,7 +2138,7 @@ const styles = StyleSheet.create({
   },
 
   modalContent: {
-    backgroundColor: "#172338",
+    backgroundColor: "#171E2B",
     width: "100%",
     borderRadius: 24,
     padding: 24,
@@ -2148,7 +2161,7 @@ const styles = StyleSheet.create({
   },
 
   input: {
-    backgroundColor: "#0B1120",
+    backgroundColor: "#0B1019",
     color: "#F8FAFC",
     padding: 16,
     borderRadius: 12,
@@ -2157,13 +2170,13 @@ const styles = StyleSheet.create({
   },
 
   datePickerBtn: {
-    backgroundColor: "#0B1120",
+    backgroundColor: "#0B1019",
     padding: 16,
     borderRadius: 12,
     marginBottom: 16,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
   },
 
   datePickerText: {
@@ -2187,17 +2200,17 @@ const styles = StyleSheet.create({
   },
 
   chip: {
-    backgroundColor: "#0B1120",
+    backgroundColor: "#0B1019",
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
   },
 
   chipActive: {
-    backgroundColor: "#4F8CFF",
-    borderColor: "#4F8CFF",
+    backgroundColor: "#0891B2",
+    borderColor: "#0891B2",
   },
 
   chipText: {
@@ -2225,11 +2238,11 @@ const styles = StyleSheet.create({
   },
 
   btnCancel: {
-    backgroundColor: "#334155",
+    backgroundColor: "#2A3445",
   },
 
   btnSave: {
-    backgroundColor: "#4F8CFF",
+    backgroundColor: "#0891B2",
   },
 
   btnTextCancel: {
@@ -2244,7 +2257,7 @@ const styles = StyleSheet.create({
 
   // DETALLE DEL GASTO
   detailBox: {
-    backgroundColor: "#0B1120",
+    backgroundColor: "#0B1019",
     borderRadius: 16,
     padding: 16,
     marginBottom: 24,
@@ -2256,7 +2269,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#1E2D45",
+    borderBottomColor: "#1E2736",
   },
 
   detailLabel: {
@@ -2274,7 +2287,7 @@ const styles = StyleSheet.create({
   },
 
   btnCerrar: {
-    backgroundColor: "#4F8CFF",
+    backgroundColor: "#0891B2",
     padding: 16,
     borderRadius: 12,
     alignItems: "center",

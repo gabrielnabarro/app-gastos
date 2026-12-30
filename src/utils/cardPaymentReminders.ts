@@ -27,7 +27,7 @@ export const syncCardPaymentReminders = async (
       name: "Pago de tarjetas",
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
-      lightColor: "#3B82F6",
+      lightColor: "#0891B2",
     });
   }
 

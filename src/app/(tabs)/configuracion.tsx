@@ -299,7 +299,7 @@ export default function ConfiguracionScreen() {
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color="#3B82F6" />
+        <ActivityIndicator size="large" color="#0891B2" />
       </View>
     );
   }
@@ -411,7 +411,7 @@ export default function ConfiguracionScreen() {
                           onPress={() => abrirEditarCategoria(item)}
                           accessibilityLabel={`Editar categoría ${item.name}`}
                         >
-                          <Ionicons name="pencil" size={17} color="#3B82F6" />
+                          <Ionicons name="pencil" size={17} color="#0891B2" />
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={[styles.iconButton, styles.deleteButton]}
@@ -492,7 +492,7 @@ export default function ConfiguracionScreen() {
                   onPress={() => abrirEditarCategoria(item)}
                   accessibilityLabel={`Editar categoría ${item.name}`}
                 >
-                  <Ionicons name="pencil" size={17} color="#3B82F6" />
+                  <Ionicons name="pencil" size={17} color="#0891B2" />
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.iconButton, styles.deleteButton]}
@@ -545,7 +545,7 @@ export default function ConfiguracionScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0F172A" },
+  container: { flex: 1, backgroundColor: "#111724" },
   center: { justifyContent: "center", alignItems: "center" },
   desktopLayout: {
     flex: 1,
@@ -583,7 +583,7 @@ const styles = StyleSheet.create({
   accountCard: {
     flexDirection: "row",
     alignItems: "flex-start",
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 18,
     padding: 16,
     marginBottom: 24,
@@ -592,7 +592,7 @@ const styles = StyleSheet.create({
     width: 54,
     height: 54,
     borderRadius: 27,
-    backgroundColor: "#334155",
+    backgroundColor: "#2A3445",
     justifyContent: "center",
     alignItems: "center",
     marginRight: 14,
@@ -627,7 +627,7 @@ const styles = StyleSheet.create({
   },
   tabs: {
     flexDirection: "row",
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 14,
     padding: 4,
     gap: 4,
@@ -642,7 +642,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 10,
   },
-  tabActive: { backgroundColor: "#3B82F6" },
+  tabActive: { backgroundColor: "#0891B2" },
   tabText: { color: "#94A3B8", fontSize: 14, fontWeight: "600" },
   tabTextActive: { color: "#FFFFFF" },
   sectionHeader: {
@@ -660,7 +660,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#3B82F6",
+    backgroundColor: "#0891B2",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -668,7 +668,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     borderRadius: 14,
     padding: 14,
     marginBottom: 10,
@@ -690,7 +690,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#334155",
+    backgroundColor: "#2A3445",
     justifyContent: "center",
     alignItems: "center",
   },

@@ -141,7 +141,7 @@ export default function ModalDetalleGasto({
                     style={[
                       styles.detailValue,
                       {
-                        color: gasto.is_paid === false ? "#F87171" : "#4ADE80",
+                        color: gasto.is_paid === false ? "#F87171" : "#2EE59D",
                       },
                     ]}
                   >
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalContent: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     width: "100%",
     maxWidth: ModalMaxWidth,
     borderRadius: 24,
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   detailBox: {
-    backgroundColor: "#0F172A",
+    backgroundColor: "#111724",
     borderRadius: 16,
     padding: 16,
     marginBottom: 24,
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#1E293B",
+    borderBottomColor: "#171E2B",
   },
   detailLabel: { fontSize: 14, color: "#94A3B8", fontWeight: "500" },
   detailValue: {
@@ -223,8 +223,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
   },
-  btnCancel: { backgroundColor: "#334155" },
-  btnEdit: { backgroundColor: "#3B82F6" },
+  btnCancel: { backgroundColor: "#2A3445" },
+  btnEdit: { backgroundColor: "#0891B2" },
   btnTextCancel: { color: "#F8FAFC", fontWeight: "600" },
   btnTextEdit: { color: "#FFF", fontWeight: "bold" },
 });

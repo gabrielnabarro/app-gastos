@@ -38,8 +38,8 @@ const VARIANT_CONFIG: Record<
   },
   info: {
     icon: "information-circle-outline",
-    color: "#3B82F6",
-    bg: "#3B82F620",
+    color: "#0891B2",
+    bg: "#0891B220",
   },
 };
 
@@ -104,14 +104,14 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   content: {
-    backgroundColor: "#1E293B",
+    backgroundColor: "#171E2B",
     width: "100%",
     maxWidth: ModalMaxWidth,
     borderRadius: 24,
     padding: 24,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#2A3445",
   },
   iconBadge: {
     width: 56,
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   },
   button: {
     width: "100%",
-    backgroundColor: "#3B82F6",
+    backgroundColor: "#0891B2",
     padding: 15,
     borderRadius: 12,
     alignItems: "center",

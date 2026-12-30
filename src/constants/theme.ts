@@ -2,19 +2,19 @@ import "@/global.css";
 import { Platform } from "react-native";
 
 export const Palette = {
-  background: "#0B1120",
-  surface: "#172338",
-  surfaceElevated: "#1E2D45",
-  surfaceHover: "#263750",
+  background: "#0B1019",
+  surface: "#171E2B",
+  surfaceElevated: "#1E2736",
+  surfaceHover: "#273245",
 
-  primary: "#4F8CFF",
-  primaryLight: "#78A9FF",
-  primarySoft: "rgba(79,140,255,0.14)",
+  primary: "#16D9E8",
+  primaryLight: "#22D3EE",
+  primarySoft: "rgba(22,211,238,0.14)",
 
   secondary: "#8B5CF6",
   secondarySoft: "rgba(139,92,246,0.14)",
 
-  success: "#34D399",
+  success: "#2EE59D",
   successSoft: "rgba(52,211,153,0.14)",
 
   danger: "#FB7185",
