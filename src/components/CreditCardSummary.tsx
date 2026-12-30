@@ -24,6 +24,7 @@ interface CreditCardSummaryProps {
   isPaid?: (brand: string, month: string) => boolean;
   /** Si es undefined (falta la migración) no se muestran los botones de pago. */
   onTogglePaid?: (brand: string, month: string, paid: boolean) => Promise<void>;
+  initialExpanded?: boolean;
 }
 
 const BRAND_COLORS: Record<string, string> = {
@@ -49,6 +50,7 @@ export default function CreditCardSummary({
   paymentDueDays = {},
   isPaid = () => false,
   onTogglePaid,
+  initialExpanded,
 }: CreditCardSummaryProps) {
   const [abierto, setAbierto] = useState<boolean | null>(null);
   const [detalle, setDetalle] = useState<{
@@ -64,7 +66,7 @@ export default function CreditCardSummary({
     (brand) => !isPaid(brand.brand, baseMonthKey),
   ).length;
   const todoPago = conPago.length > 0 && pendientes === 0;
-  const expandido = abierto ?? pendientes > 0;
+  const expandido = abierto ?? (initialExpanded ?? pendientes > 0);
 
   const resumen =
     conPago.length === 0

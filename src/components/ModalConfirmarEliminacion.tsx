@@ -15,6 +15,8 @@ interface ModalConfirmarEliminacionProps {
   onConfirm: () => void;
   title?: string;
   message?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
 }
 
 export default function ModalConfirmarEliminacion({
@@ -23,6 +25,8 @@ export default function ModalConfirmarEliminacion({
   onConfirm,
   title = "Eliminar Gasto",
   message = "¿Estás seguro de que deseas eliminar este gasto? Esta acción no se puede deshacer.",
+  confirmLabel = "Eliminar",
+  cancelLabel = "Cancelar",
 }: ModalConfirmarEliminacionProps) {
   return (
     <Modal visible={visible} animationType="fade" transparent>
@@ -40,13 +44,13 @@ export default function ModalConfirmarEliminacion({
                 style={[styles.btn, styles.btnCancel]}
                 onPress={onClose}
               >
-                <Text style={styles.btnTextCancel}>Cancelar</Text>
+                <Text style={styles.btnTextCancel}>{cancelLabel}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.btn, { backgroundColor: "#EF4444" }]}
                 onPress={onConfirm}
               >
-                <Text style={styles.btnTextSave}>Eliminar</Text>
+                <Text style={styles.btnTextSave}>{confirmLabel}</Text>
               </TouchableOpacity>
             </View>
           </View>
