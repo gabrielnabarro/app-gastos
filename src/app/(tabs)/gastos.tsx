@@ -6,7 +6,9 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   AppState,
+  Easing,
   FlatList,
   Image,
   Keyboard,
@@ -151,6 +153,9 @@ export default function GastosScreen() {
   const [historial, setHistorial] = useState<Transaction[]>([]);
   const [mesesAbiertos, setMesesAbiertos] = useState<string[]>([]);
   const [mesActualAbierto, setMesActualAbierto] = useState(true);
+  const [distribucionAbierta, setDistribucionAbierta] = useState(
+    Platform.OS !== "web",
+  );
 
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
@@ -170,6 +175,89 @@ export default function GastosScreen() {
   const [fixedMonthKey, setFixedMonthKey] = useState("");
   const [ocultarTotal, setOcultarTotal] = useState(false);
   const [actualizando, setActualizando] = useState(false);
+  const [waveOne] = useState(() => new Animated.Value(-70));
+  const [waveTwo] = useState(() => new Animated.Value(40));
+  const [waveThree] = useState(() => new Animated.Value(-20));
+  const [waveFour] = useState(() => new Animated.Value(0));
+  const [shimmer] = useState(() => new Animated.Value(-260));
+  const [glowOpacity] = useState(() => new Animated.Value(0.16));
+
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+
+    const animations = [
+      { value: waveOne, distance: -105, duration: 5200, delay: 0 },
+      { value: waveTwo, distance: 105, duration: 6200, delay: 500 },
+      { value: waveThree, distance: -85, duration: 4600, delay: 900 },
+      { value: waveFour, distance: 75, duration: 5800, delay: 1300 },
+    ];
+
+    const loops = animations.map(({ value, distance, duration, delay }) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.delay(delay),
+          Animated.timing(value, {
+            toValue: distance,
+            duration,
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: true,
+          }),
+          Animated.timing(value, {
+            toValue: -distance,
+            duration,
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: true,
+          }),
+        ]),
+      ),
+    );
+
+    loops.forEach((loop) => loop.start());
+
+    const shimmerLoop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(500),
+        Animated.timing(shimmer, {
+          toValue: 260,
+          duration: 4200,
+          easing: Easing.inOut(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(shimmer, {
+          toValue: -260,
+          duration: 1200,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+
+    const glowLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(glowOpacity, {
+          toValue: 0.38,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(glowOpacity, {
+          toValue: 0.16,
+          duration: 2200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+
+    shimmerLoop.start();
+    glowLoop.start();
+
+    return () => {
+      loops.forEach((loop) => loop.stop());
+      shimmerLoop.stop();
+      glowLoop.stop();
+    };
+  }, [waveOne, waveTwo, waveThree, waveFour, shimmer, glowOpacity]);
   const {
     names: tiposTarjeta,
     paymentDueDays,
@@ -950,6 +1038,7 @@ export default function GastosScreen() {
       onLoad={cargarGastoFijo}
       onOpenDetail={abrirDetalleGastoFijo}
       onManage={() => setModalFijosVisible(true)}
+      initialExpanded={Platform.OS !== "web"}
     />
   );
 
@@ -962,6 +1051,7 @@ export default function GastosScreen() {
       paymentDueDays={paymentDueDays}
       isPaid={resumenPago}
       onTogglePaid={pagosDisponibles ? marcarResumenPago : undefined}
+      initialExpanded={Platform.OS !== "web"}
     />
   );
 
@@ -1031,73 +1121,111 @@ export default function GastosScreen() {
   );
 
   const chartPanel = (
-    <View style={styles.chartContainer}>
-      <Text style={styles.chartTitle}>Distribución de gastos</Text>
-      <Text style={styles.chartSubtitle}>
-        Por categoría · {getMonthLabel(mesActualKey)}
-      </Text>{" "}
-      <View style={styles.donutRow}>
-        <PieChart
-          data={pieData}
-          donut
-          sectionAutoFocus
-          strokeWidth={3}
-          strokeColor="#171E2B"
-          radius={isDesktopLayout ? 110 : 90}
-          innerRadius={isDesktopLayout ? 76 : 60}
-          innerCircleColor={"#171E2B"}
-          centerLabelComponent={() => {
-            const texto = ocultarTotal
-              ? "••••••"
-              : `$${totalFiltrado.toLocaleString("es-AR")}`;
-            const diametroInterior = (isDesktopLayout ? 76 : 60) * 2 - 24;
-            // El monto se achica para entrar siempre dentro del círculo.
-            const fontSize = Math.max(
-              11,
-              Math.min(
-                22,
-                Math.floor(
-                  diametroInterior / (Math.max(texto.length, 6) * 0.62),
-                ),
-              ),
-            );
-            return (
-              <View style={styles.centerLabel}>
-                <Text
-                  style={[styles.centerLabelValue, { fontSize }]}
-                  numberOfLines={1}
-                >
-                  {texto}
-                </Text>
-                <Text style={styles.centerLabelText}>Total</Text>
-              </View>
-            );
-          }}
+    <View
+      style={[
+        styles.chartContainer,
+        Platform.OS !== "web" && styles.chartContainerMobile,
+      ]}
+    >
+      <TouchableOpacity
+        style={styles.chartHeader}
+        onPress={() => setDistribucionAbierta((abierta) => !abierta)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: distribucionAbierta }}
+      >
+        <View style={styles.chartHeaderText}>
+          <Text style={styles.chartTitle}>Distribución de gastos</Text>
+          <Text style={styles.chartSubtitle}>
+            Por categoría · {getMonthLabel(mesActualKey)}
+          </Text>
+        </View>
+        <Ionicons
+          name={distribucionAbierta ? "chevron-up" : "chevron-down"}
+          size={20}
+          color="#94A3B8"
         />
-        {Object.keys(gastosAgrupados).length > 0 && (
-          <View style={styles.leyendaContainer}>
-            {Object.keys(gastosAgrupados).map((catName) => (
-              <View key={catName} style={styles.leyendaItem}>
+      </TouchableOpacity>
+
+      {distribucionAbierta ? (
+        <View
+          style={[
+            styles.donutRow,
+            Platform.OS !== "web" && styles.donutRowMobile,
+            isDesktopLayout && styles.donutRowDesktop,
+          ]}
+        >
+          <PieChart
+            data={pieData}
+            donut
+            sectionAutoFocus
+            strokeWidth={3}
+            strokeColor="#171E2B"
+            radius={isDesktopLayout ? 110 : 90}
+            innerRadius={isDesktopLayout ? 76 : 60}
+            innerCircleColor={"#171E2B"}
+            centerLabelComponent={() => {
+              const texto = ocultarTotal
+                ? "••••••"
+                : `$${totalFiltrado.toLocaleString("es-AR")}`;
+              const diametroInterior = (isDesktopLayout ? 76 : 60) * 2 - 24;
+              const fontSize = Math.max(
+                11,
+                Math.min(
+                  22,
+                  Math.floor(
+                    diametroInterior / (Math.max(texto.length, 6) * 0.62),
+                  ),
+                ),
+              );
+              return (
+                <View style={styles.centerLabel}>
+                  <Text
+                    style={[styles.centerLabelValue, { fontSize }]}
+                    numberOfLines={1}
+                  >
+                    {texto}
+                  </Text>
+                  <Text style={styles.centerLabelText}>Total</Text>
+                </View>
+              );
+            }}
+          />
+          {Object.keys(gastosAgrupados).length > 0 && (
+            <View
+              style={[
+                styles.leyendaContainer,
+                Platform.OS !== "web" && styles.leyendaContainerMobile,
+              ]}
+            >
+              {Object.keys(gastosAgrupados).map((catName) => (
                 <View
+                  key={catName}
                   style={[
-                    styles.colorIndicatorSmall,
-                    { backgroundColor: obtenerColorCategoria(catName) },
+                    styles.leyendaItem,
+                    Platform.OS !== "web" && styles.leyendaItemMobile,
                   ]}
-                />
-                <Text style={styles.leyendaText}>{catName}</Text>
-                <Text style={styles.leyendaPct}>
-                  {totalFiltrado > 0
-                    ? Math.round(
-                        (gastosAgrupados[catName] / totalFiltrado) * 100,
-                      )
-                    : 0}
-                  %
-                </Text>
-              </View>
-            ))}
-          </View>
-        )}
-      </View>
+                >
+                  <View
+                    style={[
+                      styles.colorIndicatorSmall,
+                      { backgroundColor: obtenerColorCategoria(catName) },
+                    ]}
+                  />
+                  <Text style={styles.leyendaText}>{catName}</Text>
+                  <Text style={styles.leyendaPct}>
+                    {totalFiltrado > 0
+                      ? Math.round(
+                          (gastosAgrupados[catName] / totalFiltrado) * 100,
+                        )
+                      : 0}
+                    %
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      ) : null}
     </View>
   );
 
@@ -1108,7 +1236,105 @@ export default function GastosScreen() {
       end={{ x: 1, y: 1 }}
       style={styles.summaryCard}
     >
-      <View style={styles.summaryTop}>
+      {Platform.OS === "web" ? (
+        <>
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.summaryGlow,
+              {
+                opacity: glowOpacity,
+              },
+            ]}
+          />
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.summaryShimmer,
+              {
+                transform: [
+                  { translateX: shimmer },
+                  { rotate: "-18deg" },
+                ],
+              },
+            ]}
+          />
+          <Animated.View
+            style={[
+              styles.summaryWave,
+              styles.summaryWaveOne,
+              { transform: [{ translateX: waveOne }] },
+            ]}
+          >
+            <LinearGradient
+              colors={[
+                "rgba(34,211,238,0)",
+                "rgba(34,211,238,0.12)",
+                "rgba(79,140,255,0)",
+              ]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.summaryWaveGradient}
+            />
+          </Animated.View>
+          <Animated.View
+            style={[
+              styles.summaryWave,
+              styles.summaryWaveTwo,
+              { transform: [{ translateX: waveTwo }] },
+            ]}
+          >
+            <LinearGradient
+              colors={[
+                "rgba(79,140,255,0)",
+                "rgba(79,140,255,0.10)",
+                "rgba(139,92,246,0)",
+              ]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.summaryWaveGradient}
+            />
+          </Animated.View>
+          <Animated.View
+            style={[
+              styles.summaryWave,
+              styles.summaryWaveThree,
+              { transform: [{ translateX: waveThree }] },
+            ]}
+          >
+            <LinearGradient
+              colors={[
+                "rgba(139,92,246,0)",
+                "rgba(139,92,246,0.08)",
+                "rgba(34,211,238,0)",
+              ]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.summaryWaveGradient}
+            />
+          </Animated.View>
+          <Animated.View
+            style={[
+              styles.summaryWave,
+              styles.summaryWaveFour,
+              { transform: [{ translateX: waveFour }] },
+            ]}
+          >
+            <LinearGradient
+              colors={[
+                "rgba(34,211,238,0)",
+                "rgba(34,211,238,0.07)",
+                "rgba(79,140,255,0)",
+              ]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.summaryWaveGradient}
+            />
+          </Animated.View>
+        </>
+      ) : null}
+
+      <View style={[styles.summaryTop, styles.summaryContent]}>
         <View>
           <Text style={styles.summaryEyebrow}>RESUMEN DEL MES</Text>
           <Text style={styles.summaryMonth}>{getMonthLabel(mesActualKey)}</Text>
@@ -1133,9 +1359,11 @@ export default function GastosScreen() {
         </View>
       </View>
 
-      <Text style={styles.summaryLabel}>Total de gastos registrados</Text>
+      <Text style={[styles.summaryLabel, styles.summaryContent]}>
+        Total de gastos registrados
+      </Text>
 
-      <View style={styles.summaryAmountRow}>
+      <View style={[styles.summaryAmountRow, styles.summaryContent]}>
         <Text style={styles.summaryAmountValue} numberOfLines={1}>
           {ocultarTotal
             ? "$ ••••••"
@@ -1595,11 +1823,18 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 20,
   },
+  donutRowMobile: {
+    gap: 12,
+  },
+  donutRowDesktop: {
+    justifyContent: "flex-start",
+    gap: 28,
+  },
   leyendaPct: {
     color: "#F8FAFC",
     fontWeight: "700",
     marginLeft: "auto",
-    paddingLeft: 12,
+    paddingLeft: 6,
   },
   fullWidth: { width: "100%" },
 
@@ -1686,6 +1921,54 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#2A3445",
   },
+  summaryContent: {
+    zIndex: 2,
+  },
+  summaryWave: {
+    position: "absolute",
+    left: "-20%",
+    width: "140%",
+    height: 90,
+    borderRadius: 999,
+  },
+  summaryWaveGradient: {
+    flex: 1,
+    borderRadius: 999,
+  },
+  summaryWaveOne: {
+    top: 22,
+    transform: [{ rotate: "-7deg" }],
+  },
+  summaryWaveTwo: {
+    top: 58,
+    transform: [{ rotate: "5deg" }],
+  },
+  summaryWaveThree: {
+    top: 96,
+    transform: [{ rotate: "-3deg" }],
+  },
+  summaryWaveFour: {
+    top: 118,
+    transform: [{ rotate: "8deg" }],
+  },
+  summaryGlow: {
+    position: "absolute",
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    top: -150,
+    right: -70,
+    backgroundColor: "#4F8CFF",
+  },
+  summaryShimmer: {
+    position: "absolute",
+    width: 55,
+    height: 260,
+    top: -70,
+    left: "42%",
+    borderRadius: 40,
+    backgroundColor: "rgba(207,250,254,0.10)",
+  },
 
   summaryTop: {
     flexDirection: "row",
@@ -1745,6 +2028,19 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.16,
     shadowRadius: 14,
     elevation: 4,
+  },
+  chartContainerMobile: {
+    paddingHorizontal: 16,
+    paddingVertical: 20,
+  },
+  chartHeader: {
+    width: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  chartHeaderText: {
+    flex: 1,
   },
 
   refreshButtonBusy: { opacity: 0.5 },
@@ -1813,10 +2109,24 @@ const styles = StyleSheet.create({
     minWidth: 150,
     marginTop: 0,
   },
+  leyendaContainerMobile: {
+    width: "100%",
+    minWidth: 0,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    columnGap: 8,
+    rowGap: 10,
+    marginTop: 4,
+  },
 
   leyendaItem: {
     flexDirection: "row",
     alignItems: "center",
+  },
+  leyendaItemMobile: {
+    width: "48%",
   },
 
   colorIndicatorSmall: {
@@ -1828,7 +2138,8 @@ const styles = StyleSheet.create({
 
   leyendaText: {
     color: "#94A3B8",
-    fontSize: 13,
+    fontSize: 12,
+    flexShrink: 1,
   },
 
   // BUSCADOR Y FILTROS

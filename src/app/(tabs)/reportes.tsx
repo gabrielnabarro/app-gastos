@@ -27,24 +27,20 @@ import {
   getPaymentMethodName,
   PAYMENT_METHODS,
 } from "../../constants/paymentMethods";
-import {
-  DesktopMaxWidth,
-  ModalMaxWidth,
-  WideContentMaxWidth,
-} from "../../constants/theme";
+import { DesktopMaxWidth, ModalMaxWidth } from "../../constants/theme";
 import { useCardPayments } from "../../hooks/useCardPayments";
 import { useCardTypes } from "../../hooks/useCardTypes";
+import { showAlert } from "../../hooks/useVoiceExpense";
 import {
   addMonthsToKey,
   buildCreditStatements,
   getFirstDueMonth,
   getInstallmentCount,
 } from "../../utils/creditCardStatements";
-import { showAlert } from "../../hooks/useVoiceExpense";
-import { buildGastosWorkbook, guardarXlsx } from "../../utils/exportGastos";
-import { getPaymentStatus } from "../../utils/paymentStatus";
 import { matchesSearch } from "../../utils/expenseSearch";
+import { buildGastosWorkbook, guardarXlsx } from "../../utils/exportGastos";
 import { getMonthKey, getMonthLabel } from "../../utils/month";
+import { getPaymentStatus } from "../../utils/paymentStatus";
 
 interface Transaction {
   id: string;
@@ -366,9 +362,6 @@ export default function ReportesScreen() {
     (acc, curr) => acc + Number(curr.amount),
     0,
   );
-  const promedio =
-    gastosFiltrados.length > 0 ? totalMes / gastosFiltrados.length : 0;
-
   const cambiarMes = (date: Date) => {
     setMesSeleccionado(
       getMonthKey(new Date(date.getFullYear(), date.getMonth(), 1)),
@@ -388,16 +381,6 @@ export default function ReportesScreen() {
       titulo: "Total del Mes",
       mensaje:
         "Representa la suma absoluta de todos los gastos que has registrado en el mes actualmente seleccionado en el gráfico.",
-    });
-  };
-
-  const abrirInfoPromedio = () => {
-    setModalConfig({
-      visible: true,
-      tipo: "info",
-      titulo: "Promedio x Gasto",
-      mensaje:
-        'Se calcula dividiendo el "Total del Mes" entre la cantidad de transacciones. Te ayuda a entender cuánto dinero gastas en promedio cada vez que realizas un pago.',
     });
   };
 
@@ -468,9 +451,23 @@ export default function ReportesScreen() {
     }
     setExportando(true);
     try {
+      const categoryTotals = gastosFiltrados.reduce<Record<string, number>>(
+        (totals, gasto) => {
+          const category = gasto.categories?.name || "Sin categoría";
+          totals[category] = (totals[category] || 0) + Number(gasto.amount);
+          return totals;
+        },
+        {},
+      );
+      const categoryChart = Object.entries(categoryTotals)
+        .map(([label, value]) => ({ label, value }))
+        .sort((a, b) => b.value - a.value);
+
       const bytes = buildGastosWorkbook(gastosFiltrados, mesSeleccionado, {
         brandNames: tiposTarjeta,
         isStatementPaid: resumenPago,
+        monthlyChart: chartData,
+        categoryChart,
       });
       await guardarXlsx(
         bytes,
@@ -489,10 +486,12 @@ export default function ReportesScreen() {
       onPress={exportarExcel}
       disabled={exportando}
       accessibilityRole="button"
-      accessibilityLabel="Exportar a Excel"
+      accessibilityLabel="Descargar Reporte"
     >
       <Ionicons name="download-outline" size={18} color="#FFFFFF" />
-      <Text style={styles.exportButtonText}>Excel</Text>
+      <Text style={styles.exportButtonText}>
+        {exportando ? "Exportando..." : "Descargar Reporte"}
+      </Text>
     </TouchableOpacity>
   );
 
@@ -661,16 +660,6 @@ export default function ReportesScreen() {
         </View>
         <Text style={styles.statValue}>
           ${totalMes.toLocaleString("es-AR")}
-        </Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.statCard} onPress={abrirInfoPromedio}>
-        <View style={styles.statLabelRow}>
-          <Text style={styles.statLabel}>Promedio x Gasto</Text>
-          <Text style={styles.infoIcon}>ⓘ</Text>
-        </View>
-        <Text style={styles.statValue}>
-          ${Math.round(promedio).toLocaleString("es-AR")}
         </Text>
       </TouchableOpacity>
     </View>
@@ -1027,9 +1016,10 @@ const styles = StyleSheet.create({
   },
   desktopContent: {
     width: "100%",
-    maxWidth: WideContentMaxWidth,
+    maxWidth: "100%",
     alignSelf: "center",
-    paddingHorizontal: 16,
+    paddingHorizontal: 24,
+    paddingTop: 16,
   },
   desktopLayout: {
     width: "100%",
