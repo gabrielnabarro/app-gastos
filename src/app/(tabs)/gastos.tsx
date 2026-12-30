@@ -995,7 +995,8 @@ export default function GastosScreen() {
     : "";
 
   const profileHeader = (
-    <View style={styles.headerRow}>
+    <View style={[styles.headerRow, isDesktopLayout && styles.headerRowDesktop]}>
+      {!isDesktopLayout && (
       <View style={styles.profileIdentity}>
         {accountAvatarUrl ? (
           <Image
@@ -1016,6 +1017,7 @@ export default function GastosScreen() {
           <Text style={styles.profileSubtitle}>Gastos</Text>
         </View>
       </View>
+      )}
       <TouchableOpacity
         style={[styles.refreshButton, actualizando && styles.refreshButtonBusy]}
         onPress={actualizarApp}
@@ -1341,29 +1343,27 @@ export default function GastosScreen() {
             {profileHeader}
             {summaryCard}
             <View style={styles.desktopRow}>
-              <View style={styles.desktopLeft}>{chartPanel}</View>
+              <View style={styles.desktopLeft}>
+                {chartPanel}
+                <View>
+                  {categoryFilters}
+                  {mesActualAbierto ? (
+                    gastosFiltrados.length === 0 ? (
+                      <Text style={styles.emptyText}>
+                        No se encontraron transacciones.
+                      </Text>
+                    ) : (
+                      gastosFiltrados.map((item) => (
+                        <View key={item.id}>{renderItem({ item })}</View>
+                      ))
+                    )
+                  ) : null}
+                  {historialSection}
+                </View>
+              </View>
               <View style={styles.desktopRight}>
                 {fixedCard}
                 {creditSummary}
-              </View>
-            </View>
-            <View style={styles.desktopRow}>
-              <View style={styles.desktopLeft}>
-              {categoryFilters}
-              {mesActualAbierto ? (
-                gastosFiltrados.length === 0 ? (
-                  <Text style={styles.emptyText}>
-                    No se encontraron transacciones.
-                  </Text>
-                ) : (
-                  gastosFiltrados.map((item) => (
-                    <View key={item.id}>{renderItem({ item })}</View>
-                  ))
-                )
-              ) : null}
-              {historialSection}
-              </View>
-              <View style={styles.desktopRight}>
                 <View style={styles.chartContainer}>
                   <Text style={styles.chartTitle}>Últimos meses</Text>
                   <View style={styles.fullWidth}>
@@ -1569,8 +1569,9 @@ const styles = StyleSheet.create({
     paddingTop: 16,
   },
   desktopRow: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
-  desktopLeft: { flex: 1.5, minWidth: 0 },
+  desktopLeft: { flex: 1.5, minWidth: 0, gap: 16 },
   desktopRight: { flex: 1, minWidth: 0, gap: 16 },
+  headerRowDesktop: { justifyContent: "flex-end" },
   donutRow: {
     width: "100%",
     flexDirection: "row",

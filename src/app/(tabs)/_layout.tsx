@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import { Platform, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Sidebar from "../../components/Sidebar";
 import { Palette, WideContentMaxWidth } from "../../constants/theme";
 
 export default function TabsLayout() {
@@ -14,11 +15,10 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      tabBar={sidebar ? (props) => <Sidebar {...props} /> : undefined}
       screenOptions={{
         headerShown: false,
         tabBarPosition: sidebar ? "left" : "bottom",
-        tabBarLabelPosition: sidebar ? "beside-icon" : "below-icon",
-        tabBarActiveBackgroundColor: sidebar ? Palette.surfaceElevated : undefined,
 
         sceneStyle: {
           backgroundColor: Palette.background,
@@ -40,16 +40,7 @@ export default function TabsLayout() {
           elevation: 0,
           shadowOpacity: 0,
 
-          ...((sidebar
-            ? {
-                width: 220,
-                height: "100%",
-                paddingTop: 16,
-                borderTopWidth: 0,
-                borderRightWidth: 1,
-                borderRightColor: Palette.border,
-              }
-            : isWeb
+          ...((isWeb
             ? {
                 width: "100%",
                 maxWidth: WideContentMaxWidth,
