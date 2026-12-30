@@ -3,9 +3,9 @@ import { Platform } from "react-native";
 
 export const Palette = {
   background: "#0B1120",
-  surface: "#141D30",
-  surfaceElevated: "#1B2940",
-  surfaceHover: "#22324D",
+  surface: "#172338",
+  surfaceElevated: "#1E2D45",
+  surfaceHover: "#263750",
 
   primary: "#4F8CFF",
   primaryLight: "#78A9FF",

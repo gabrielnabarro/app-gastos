@@ -16,7 +16,6 @@ export default function TabsLayout() {
 
         sceneStyle: {
           backgroundColor: Palette.background,
-          ...(isWeb ? { marginLeft: 220 } : {}),
         },
 
         tabBarActiveTintColor: Palette.primary,
@@ -25,38 +24,28 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: Palette.surface,
           borderTopColor: Palette.border,
-          borderTopWidth: isWeb ? 0 : 1,
-          borderRightColor: Palette.border,
-          borderRightWidth: isWeb ? 1 : 0,
+          borderTopWidth: 1,
 
           // Alto compacto: la pestaña (ícono + texto) más la zona segura del celular.
-          height: isWeb ? "100%" : 49 + insets.bottom,
-          width: isWeb ? 220 : "100%",
-          position: isWeb ? "absolute" : "relative",
-          top: isWeb ? 0 : undefined,
-          left: isWeb ? 0 : undefined,
-          right: isWeb ? undefined : 0,
-          bottom: 0,
-          paddingTop: isWeb ? 24 : 0,
-          paddingBottom: isWeb ? 24 : insets.bottom,
-          paddingHorizontal: isWeb ? 12 : 0,
+          height: (isWeb ? 56 : 49) + insets.bottom,
+          paddingTop: 0,
+          paddingBottom: insets.bottom,
 
           elevation: 0,
           shadowOpacity: 0,
 
           ...(isWeb
             ? {
-                justifyContent: "flex-start",
+                width: "100%",
+                maxWidth: WideContentMaxWidth,
+                alignSelf: "center",
               }
             : {}),
         },
 
         tabBarItemStyle: {
-          marginHorizontal: isWeb ? 0 : 5,
-          marginVertical: isWeb ? 3 : 0,
-          height: isWeb ? 50 : undefined,
-          borderRadius: isWeb ? 12 : 14,
-          flexDirection: isWeb ? "row" : "column",
+          marginHorizontal: 5,
+          borderRadius: 14,
         },
 
         tabBarLabelStyle: {
