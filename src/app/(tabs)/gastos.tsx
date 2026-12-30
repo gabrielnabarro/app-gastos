@@ -31,23 +31,23 @@ import ModalConfirmarEliminacion from "../../components/ModalConfirmarEliminacio
 import ModalDetalleGasto from "../../components/ModalDetalleGasto";
 import ModalGastosFijos from "../../components/ModalGastosFijos";
 import ModalNuevoGasto from "../../components/ModalNuevoGasto";
+import MonthlyBarChart from "../../components/MonthlyBarChart";
 import {
   CREDIT_METHOD_ID,
   getPaymentMethodId,
   getPaymentMethodName,
   PAYMENT_METHODS,
 } from "../../constants/paymentMethods";
-import { DesktopMaxWidth, WideContentMaxWidth } from "../../constants/theme";
+import { DesktopMaxWidth } from "../../constants/theme";
 import { useCardPayments } from "../../hooks/useCardPayments";
 import { useCardTypes } from "../../hooks/useCardTypes";
+import { syncCardPaymentReminders } from "../../utils/cardPaymentReminders";
 import {
   addMonthsToKey,
   buildCreditStatements,
 } from "../../utils/creditCardStatements";
 import { matchesSearch } from "../../utils/expenseSearch";
-import MonthlyBarChart from "../../components/MonthlyBarChart";
 import { getMonthBounds, getMonthKey, getMonthLabel } from "../../utils/month";
-import { syncCardPaymentReminders } from "../../utils/cardPaymentReminders";
 
 // 1. IMPORTAMOS NUESTRO CUSTOM HOOK Y SUS INTERFACES
 import {
@@ -91,8 +91,16 @@ interface Transaction {
 // Colores bien distintos entre sí (tonos separados) para que las categorías
 // se distingan en la torta y en la leyenda.
 const COLORS = [
-  "#19C8E6", "#FF8A14", "#9B5CF6", "#13D67A", "#F43F6E",
-  "#FACC15", "#C45BD6", "#84CC16", "#60A5FA", "#F87171",
+  "#19C8E6",
+  "#FF8A14",
+  "#9B5CF6",
+  "#13D67A",
+  "#F43F6E",
+  "#FACC15",
+  "#C45BD6",
+  "#84CC16",
+  "#60A5FA",
+  "#F87171",
 ];
 
 const toLocalISODate = (d: Date) =>
@@ -176,7 +184,8 @@ export default function GastosScreen() {
   } = useCardPayments();
 
   useEffect(() => {
-    if (Platform.OS === "web" || Object.keys(paymentDueDays).length === 0) return;
+    if (Platform.OS === "web" || Object.keys(paymentDueDays).length === 0)
+      return;
     syncCardPaymentReminders(paymentDueDays, resumenPago).catch(() => {});
   }, [paymentDueDays, pagosResumen]);
 
@@ -995,39 +1004,29 @@ export default function GastosScreen() {
     : "";
 
   const profileHeader = (
-    <View style={[styles.headerRow, isDesktopLayout && styles.headerRowDesktop]}>
+    <View style={styles.headerRow}>
       {!isDesktopLayout && (
-      <View style={styles.profileIdentity}>
-        {accountAvatarUrl ? (
-          <Image
-            source={{ uri: accountAvatarUrl }}
-            style={styles.profileAvatar}
-          />
-        ) : (
-          <View style={styles.profileAvatarFallback}>
-            <Text style={styles.profileAvatarInitial}>
-              {accountName.charAt(0).toUpperCase() || "U"}
+        <View style={styles.profileIdentity}>
+          {accountAvatarUrl ? (
+            <Image
+              source={{ uri: accountAvatarUrl }}
+              style={styles.profileAvatar}
+            />
+          ) : (
+            <View style={styles.profileAvatarFallback}>
+              <Text style={styles.profileAvatarInitial}>
+                {accountName.charAt(0).toUpperCase() || "U"}
+              </Text>
+            </View>
+          )}
+          <View style={styles.profileText}>
+            <Text style={styles.profileName} numberOfLines={1}>
+              {accountName}
             </Text>
+            <Text style={styles.profileSubtitle}>Gastos</Text>
           </View>
-        )}
-        <View style={styles.profileText}>
-          <Text style={styles.profileName} numberOfLines={1}>
-            {accountName}
-          </Text>
-          <Text style={styles.profileSubtitle}>Gastos</Text>
         </View>
-      </View>
       )}
-      <TouchableOpacity
-        style={[styles.refreshButton, actualizando && styles.refreshButtonBusy]}
-        onPress={actualizarApp}
-        disabled={actualizando}
-        accessibilityRole="button"
-        accessibilityLabel="Actualizar"
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      >
-        <Ionicons name="refresh-outline" size={18} color="#CBD5E1" />
-      </TouchableOpacity>
     </View>
   );
 
@@ -1038,59 +1037,66 @@ export default function GastosScreen() {
         Por categoría · {getMonthLabel(mesActualKey)}
       </Text>{" "}
       <View style={styles.donutRow}>
-      <PieChart
-        data={pieData}
-        donut
-        sectionAutoFocus
-        strokeWidth={3}
-        strokeColor="#171E2B"
-        radius={isDesktopLayout ? 110 : 90}
-        innerRadius={isDesktopLayout ? 76 : 60}
-        innerCircleColor={"#171E2B"}
-        centerLabelComponent={() => {
-          const texto = ocultarTotal
-            ? "••••••"
-            : `$${totalFiltrado.toLocaleString("es-AR")}`;
-          const diametroInterior = (isDesktopLayout ? 76 : 60) * 2 - 24;
-          // El monto se achica para entrar siempre dentro del círculo.
-          const fontSize = Math.max(
-            11,
-            Math.min(
-              22,
-              Math.floor(diametroInterior / (Math.max(texto.length, 6) * 0.62)),
-            ),
-          );
-          return (
-            <View style={styles.centerLabel}>
-              <Text
-                style={[styles.centerLabelValue, { fontSize }]}
-                numberOfLines={1}
-              >
-                {texto}
-              </Text>
-              <Text style={styles.centerLabelText}>Total</Text>
-            </View>
-          );
-        }}
-      />
-      {Object.keys(gastosAgrupados).length > 0 && (
-        <View style={styles.leyendaContainer}>
-          {Object.keys(gastosAgrupados).map((catName) => (
-            <View key={catName} style={styles.leyendaItem}>
-              <View
-                style={[
-                  styles.colorIndicatorSmall,
-                  { backgroundColor: obtenerColorCategoria(catName) },
-                ]}
-              />
-              <Text style={styles.leyendaText}>{catName}</Text>
-              <Text style={styles.leyendaPct}>
-                {totalFiltrado > 0 ? Math.round((gastosAgrupados[catName] / totalFiltrado) * 100) : 0}%
-              </Text>
-            </View>
-          ))}
-        </View>
-      )}
+        <PieChart
+          data={pieData}
+          donut
+          sectionAutoFocus
+          strokeWidth={3}
+          strokeColor="#171E2B"
+          radius={isDesktopLayout ? 110 : 90}
+          innerRadius={isDesktopLayout ? 76 : 60}
+          innerCircleColor={"#171E2B"}
+          centerLabelComponent={() => {
+            const texto = ocultarTotal
+              ? "••••••"
+              : `$${totalFiltrado.toLocaleString("es-AR")}`;
+            const diametroInterior = (isDesktopLayout ? 76 : 60) * 2 - 24;
+            // El monto se achica para entrar siempre dentro del círculo.
+            const fontSize = Math.max(
+              11,
+              Math.min(
+                22,
+                Math.floor(
+                  diametroInterior / (Math.max(texto.length, 6) * 0.62),
+                ),
+              ),
+            );
+            return (
+              <View style={styles.centerLabel}>
+                <Text
+                  style={[styles.centerLabelValue, { fontSize }]}
+                  numberOfLines={1}
+                >
+                  {texto}
+                </Text>
+                <Text style={styles.centerLabelText}>Total</Text>
+              </View>
+            );
+          }}
+        />
+        {Object.keys(gastosAgrupados).length > 0 && (
+          <View style={styles.leyendaContainer}>
+            {Object.keys(gastosAgrupados).map((catName) => (
+              <View key={catName} style={styles.leyendaItem}>
+                <View
+                  style={[
+                    styles.colorIndicatorSmall,
+                    { backgroundColor: obtenerColorCategoria(catName) },
+                  ]}
+                />
+                <Text style={styles.leyendaText}>{catName}</Text>
+                <Text style={styles.leyendaPct}>
+                  {totalFiltrado > 0
+                    ? Math.round(
+                        (gastosAgrupados[catName] / totalFiltrado) * 100,
+                      )
+                    : 0}
+                  %
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
       </View>
     </View>
   );
@@ -1139,6 +1145,15 @@ export default function GastosScreen() {
               })}`}
         </Text>
         <TouchableOpacity
+          style={[styles.summaryIcon, actualizando && styles.refreshButtonBusy]}
+          onPress={actualizarApp}
+          disabled={actualizando}
+          accessibilityRole="button"
+          accessibilityLabel="Actualizar"
+        >
+          <Ionicons name="refresh-outline" size={20} color="#FFFFFF" />
+        </TouchableOpacity>
+        <TouchableOpacity
           style={styles.summaryIcon}
           onPress={toggleOcultarTotal}
           accessibilityRole="button"
@@ -1150,20 +1165,6 @@ export default function GastosScreen() {
             color="#FFFFFF"
           />
         </TouchableOpacity>
-      </View>
-
-      <View style={styles.summaryDivider} />
-
-      <View style={styles.summaryBottom}>
-        <View>
-          <Text style={styles.summarySmallLabel}>Movimientos</Text>
-          <Text style={styles.summarySmallValue}>{gastosFiltrados.length}</Text>
-        </View>
-
-        <View style={styles.summaryBottomRight}>
-          <Ionicons name="calendar-outline" size={16} color="#CFFAFE" />
-          <Text style={styles.summaryPeriod}>Período mensual</Text>
-        </View>
       </View>
     </LinearGradient>
   );
@@ -1279,13 +1280,29 @@ export default function GastosScreen() {
     if (key < mesActualKey)
       totalesPorMes[key] = (totalesPorMes[key] || 0) + Number(g.amount);
   });
-  totalesPorMes[mesActualKey] = listaGastos.reduce((acc, g) => acc + Number(g.amount), 0);
+  totalesPorMes[mesActualKey] = listaGastos.reduce(
+    (acc, g) => acc + Number(g.amount),
+    0,
+  );
   const ultimosMeses = Object.keys(totalesPorMes)
     .sort()
     .slice(-6)
     .map((key) => ({
       key,
-      label: ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"][Number(key.slice(5, 7)) - 1],
+      label: [
+        "Ene",
+        "Feb",
+        "Mar",
+        "Abr",
+        "May",
+        "Jun",
+        "Jul",
+        "Ago",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dic",
+      ][Number(key.slice(5, 7)) - 1],
       value: totalesPorMes[key],
     }));
 
@@ -1340,7 +1357,6 @@ export default function GastosScreen() {
           contentContainerStyle={styles.desktopScroll}
         >
           <View style={styles.desktopLayout}>
-            {profileHeader}
             {summaryCard}
             <View style={styles.desktopRow}>
               <View style={styles.desktopLeft}>
@@ -1562,7 +1578,7 @@ const styles = StyleSheet.create({
 
   desktopLayout: {
     width: "100%",
-    maxWidth: WideContentMaxWidth,
+    maxWidth: "100%",
     alignSelf: "center",
     gap: 16,
     paddingHorizontal: 24,
@@ -1571,7 +1587,6 @@ const styles = StyleSheet.create({
   desktopRow: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
   desktopLeft: { flex: 1.5, minWidth: 0, gap: 16 },
   desktopRight: { flex: 1, minWidth: 0, gap: 16 },
-  headerRowDesktop: { justifyContent: "flex-end" },
   donutRow: {
     width: "100%",
     flexDirection: "row",
@@ -1580,7 +1595,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 20,
   },
-  leyendaPct: { color: "#F8FAFC", fontWeight: "700", marginLeft: "auto", paddingLeft: 12 },
+  leyendaPct: {
+    color: "#F8FAFC",
+    fontWeight: "700",
+    marginLeft: "auto",
+    paddingLeft: 12,
+  },
   fullWidth: { width: "100%" },
 
   desktopScroll: {
@@ -1655,8 +1675,8 @@ const styles = StyleSheet.create({
   // TARJETA DE RESUMEN
   summaryCard: {
     borderRadius: 22,
-    padding: 22,
-    marginBottom: 22,
+    padding: 16,
+    marginBottom: 16,
     overflow: "hidden",
     shadowColor: "#0E7490",
     shadowOffset: { width: 0, height: 8 },
@@ -1689,9 +1709,9 @@ const styles = StyleSheet.create({
   },
 
   summaryIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     backgroundColor: "rgba(255,255,255,0.16)",
     alignItems: "center",
     justifyContent: "center",
@@ -1700,7 +1720,7 @@ const styles = StyleSheet.create({
   summaryLabel: {
     color: "#CFFAFE",
     fontSize: 13,
-    marginTop: 24,
+    marginTop: 8,
   },
 
   summaryAmount: {
@@ -1708,42 +1728,6 @@ const styles = StyleSheet.create({
     fontSize: 30,
     fontWeight: "800",
     marginTop: 5,
-  },
-
-  summaryDivider: {
-    height: 1,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    marginVertical: 18,
-  },
-
-  summaryBottom: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
-  summarySmallLabel: {
-    color: "#CFFAFE",
-    fontSize: 12,
-  },
-
-  summarySmallValue: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "700",
-    marginTop: 3,
-  },
-
-  summaryBottomRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-  },
-
-  summaryPeriod: {
-    color: "#CFFAFE",
-    fontSize: 12,
-    fontWeight: "600",
   },
 
   // GRÁFICO
@@ -1763,16 +1747,6 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
 
-  refreshButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#171E2B",
-    borderWidth: 1,
-    borderColor: "#2A3445",
-    alignItems: "center",
-    justifyContent: "center",
-  },
   refreshButtonBusy: { opacity: 0.5 },
 
   variationBox: {
@@ -1798,8 +1772,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
-    marginTop: 5,
+    gap: 8,
+    marginTop: 2,
   },
   summaryAmountValue: {
     flex: 1,
