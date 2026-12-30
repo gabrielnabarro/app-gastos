@@ -20,6 +20,7 @@ interface CreditCardSummaryProps {
   /** Compras para poder ver la lista de pagos de cada mes. */
   transactions?: CreditEntryTx[];
   brandNames?: string[];
+  paymentDueDays?: Record<string, number>;
   isPaid?: (brand: string, month: string) => boolean;
   /** Si es undefined (falta la migración) no se muestran los botones de pago. */
   onTogglePaid?: (brand: string, month: string, paid: boolean) => Promise<void>;
@@ -45,6 +46,7 @@ export default function CreditCardSummary({
   title = "Tarjetas de crédito",
   transactions = [],
   brandNames = CREDIT_CARD_BRANDS,
+  paymentDueDays = {},
   isPaid = () => false,
   onTogglePaid,
 }: CreditCardSummaryProps) {
@@ -172,6 +174,12 @@ export default function CreditCardSummary({
                     ) : null}
                   </View>
 
+                  {paymentDueDays[brand.brand] ? (
+                    <Text style={styles.dueDate}>
+                      Fecha de pago: día {paymentDueDays[brand.brand]} de cada mes
+                    </Text>
+                  ) : null}
+
                   <View style={styles.line}>
                     <Text style={styles.lineLabel}>
                       Se paga en {monthName(baseMonthKey)}
@@ -270,6 +278,7 @@ export default function CreditCardSummary({
         initialMonthKey={detalle?.month ?? baseMonthKey}
         transactions={transactions}
         brandNames={brandNames}
+        paymentDueDays={paymentDueDays}
         isPaid={isPaid}
         onTogglePaid={onTogglePaid ? cambiarPago : undefined}
       />
@@ -331,6 +340,7 @@ const styles = StyleSheet.create({
   },
   brandDot: { width: 10, height: 10, borderRadius: 5 },
   brandName: { color: "#F8FAFC", fontSize: 16, fontWeight: "700" },
+  dueDate: { color: "#94A3B8", fontSize: 12, marginBottom: 8 },
   paidBtn: {
     flexDirection: "row",
     alignItems: "center",

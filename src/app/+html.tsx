@@ -28,7 +28,7 @@ export default function Root({ children }: PropsWithChildren) {
     <html lang="es" style={{ backgroundColor: "#0F172A" }}>
       <head>
         <meta charSet="utf-8" />
-        <title>Mis Gastos</title>
+        <title>Gastos</title>
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta
           name="viewport"
@@ -48,7 +48,7 @@ export default function Root({ children }: PropsWithChildren) {
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-title" content="Mis Gastos" />
+        <meta name="apple-mobile-web-app-title" content="Gastos" />
         <meta
           name="apple-mobile-web-app-status-bar-style"
           content="black-translucent"

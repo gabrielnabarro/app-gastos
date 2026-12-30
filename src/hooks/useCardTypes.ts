@@ -8,6 +8,7 @@ export interface CardType {
   id: string;
   name: string;
   sort_order: number;
+  payment_due_day: number | null;
 }
 
 const normalizar = (name: string) => name.trim().toLowerCase();
@@ -83,7 +84,7 @@ export function useCardTypes() {
     return limpio;
   };
 
-  const add = async (name: string) => {
+  const add = async (name: string, paymentDueDay: number | null) => {
     const limpio = validarNombre(name);
     const {
       data: { user },
@@ -96,6 +97,7 @@ export function useCardTypes() {
           user_id: user.id,
           name: limpio,
           sort_order: items.length,
+          payment_due_day: paymentDueDay,
         },
       ])
       .select("*")
@@ -105,7 +107,11 @@ export function useCardTypes() {
   };
 
   /** Renombra el tipo y actualiza los gastos que ya lo usaban. */
-  const rename = async (id: string, name: string) => {
+  const rename = async (
+    id: string,
+    name: string,
+    paymentDueDay: number | null,
+  ) => {
     const limpio = validarNombre(name, id);
     const actual = items.find((item) => item.id === id);
     if (!actual) return;
@@ -116,7 +122,7 @@ export function useCardTypes() {
 
     const { error } = await supabase
       .from("card_types")
-      .update({ name: limpio })
+      .update({ name: limpio, payment_due_day: paymentDueDay })
       .eq("id", id)
       .eq("user_id", user.id);
     if (error) throw error;
@@ -136,7 +142,11 @@ export function useCardTypes() {
         .eq("card_type", actual.name);
     }
     setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, name: limpio } : item)),
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, name: limpio, payment_due_day: paymentDueDay }
+          : item,
+      ),
     );
   };
 
@@ -153,10 +163,17 @@ export function useCardTypes() {
     available && items.length > 0
       ? items.map((item) => item.name)
       : CREDIT_CARD_BRANDS;
+  const paymentDueDays: Record<string, number> = {};
+  items.forEach((item) => {
+    if (item.payment_due_day) {
+      paymentDueDays[item.name] = item.payment_due_day;
+    }
+  });
 
   return {
     items,
     names,
+    paymentDueDays,
     loading,
     available,
     reload: load,

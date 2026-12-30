@@ -168,7 +168,11 @@ export default function GastosScreen() {
   const [fixedMonthKey, setFixedMonthKey] = useState("");
   const [ocultarTotal, setOcultarTotal] = useState(false);
   const [actualizando, setActualizando] = useState(false);
-  const { names: tiposTarjeta, reload: recargarTipos } = useCardTypes();
+  const {
+    names: tiposTarjeta,
+    paymentDueDays,
+    reload: recargarTipos,
+  } = useCardTypes();
   const {
     isPaid: resumenPago,
     setPaid: marcarResumenPago,
@@ -946,6 +950,7 @@ export default function GastosScreen() {
       baseMonthKey={mesActualKey}
       transactions={[...listaGastos, ...gastosFuturos, ...historial]}
       brandNames={tiposTarjeta}
+      paymentDueDays={paymentDueDays}
       isPaid={resumenPago}
       onTogglePaid={pagosDisponibles ? marcarResumenPago : undefined}
     />

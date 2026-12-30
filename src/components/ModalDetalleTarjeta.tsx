@@ -27,6 +27,7 @@ interface ModalDetalleTarjetaProps {
   initialMonthKey: string;
   transactions: CreditEntryTx[];
   brandNames: string[];
+  paymentDueDays?: Record<string, number>;
   isPaid: (brand: string, month: string) => boolean;
   onTogglePaid?: (brand: string, month: string, paid: boolean) => void;
 }
@@ -51,6 +52,7 @@ export default function ModalDetalleTarjeta({
   initialMonthKey,
   transactions,
   brandNames,
+  paymentDueDays = {},
   isPaid,
   onTogglePaid,
 }: ModalDetalleTarjetaProps) {
@@ -113,6 +115,12 @@ export default function ModalDetalleTarjeta({
               <Ionicons name="chevron-forward" size={20} color="#F8FAFC" />
             </TouchableOpacity>
           </View>
+
+          {paymentDueDays[brand] ? (
+            <Text style={styles.dueDate}>
+              Fecha de pago: día {paymentDueDays[brand]} de cada mes
+            </Text>
+          ) : null}
 
           <View style={styles.totalRow}>
             <View style={styles.flex}>
@@ -209,6 +217,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   monthLabel: { color: "#F8FAFC", fontSize: 16, fontWeight: "700" },
+  dueDate: { color: "#94A3B8", fontSize: 13, marginTop: 8, textAlign: "center" },
   totalRow: {
     flexDirection: "row",
     alignItems: "center",

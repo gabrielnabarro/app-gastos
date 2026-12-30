@@ -20,27 +20,39 @@ export default function CardTypesSection() {
   const [formVisible, setFormVisible] = useState(false);
   const [editing, setEditing] = useState<CardType | null>(null);
   const [name, setName] = useState("");
+  const [paymentDueDay, setPaymentDueDay] = useState("");
   const [saving, setSaving] = useState(false);
   const [toDelete, setToDelete] = useState<CardType | null>(null);
 
   const abrirNuevo = () => {
     setEditing(null);
     setName("");
+    setPaymentDueDay("");
     setFormVisible(true);
   };
 
   const abrirEditar = (item: CardType) => {
     setEditing(item);
     setName(item.name);
+    setPaymentDueDay(
+      item.payment_due_day ? String(item.payment_due_day) : "",
+    );
     setFormVisible(true);
   };
 
   const guardar = async () => {
     if (saving) return;
+    const dueDay = paymentDueDay.trim()
+      ? Number.parseInt(paymentDueDay.trim(), 10)
+      : null;
+    if (dueDay !== null && (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31)) {
+      showAlert("Tipos de tarjeta", "El día de pago debe estar entre 1 y 31.");
+      return;
+    }
     setSaving(true);
     try {
-      if (editing) await rename(editing.id, name);
-      else await add(name);
+      if (editing) await rename(editing.id, name, dueDay);
+      else await add(name, dueDay);
       setFormVisible(false);
     } catch (error: any) {
       showAlert("Tipos de tarjeta", error.message);
@@ -83,7 +95,7 @@ export default function CardTypesSection() {
       {!available ? (
         <Text style={styles.warning}>
           No se pudieron cargar los tipos de tarjeta. Falta correr la migración
-          20261223 en Supabase.
+          20261229 en Supabase.
         </Text>
       ) : (
         items.map((item) => (
@@ -92,6 +104,9 @@ export default function CardTypesSection() {
             <Text style={styles.rowName} numberOfLines={1}>
               {item.name}
             </Text>
+            {item.payment_due_day ? (
+              <Text style={styles.rowDueDay}>Día {item.payment_due_day}</Text>
+            ) : null}
             <TouchableOpacity
               style={styles.iconButton}
               onPress={() => abrirEditar(item)}
@@ -134,6 +149,19 @@ export default function CardTypesSection() {
               value={name}
               onChangeText={setName}
               autoFocus
+              returnKeyType="done"
+              onSubmitEditing={guardar}
+            />
+            <TextInput
+              style={[styles.input, styles.dueDayInput]}
+              placeholder="Día de pago (ej. 10)"
+              placeholderTextColor="#94A3B8"
+              value={paymentDueDay}
+              onChangeText={(text) =>
+                setPaymentDueDay(text.replace(/[^0-9]/g, "").slice(0, 2))
+              }
+              keyboardType="number-pad"
+              maxLength={2}
               returnKeyType="done"
               onSubmitEditing={guardar}
             />
@@ -201,6 +229,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   rowName: { flex: 1, color: "#F8FAFC", fontSize: 16, fontWeight: "600" },
+  rowDueDay: { color: "#CBD5E1", fontSize: 13, fontWeight: "600" },
   iconButton: {
     width: 36,
     height: 36,
@@ -240,6 +269,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#334155",
   },
+  dueDayInput: { marginTop: 10 },
   buttons: { flexDirection: "row", gap: 12, marginTop: 20 },
   button: {
     flex: 1,

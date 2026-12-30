@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "app-gastos-v2",
+    "name": "Gastos",
     "slug": "app-gastos-v2",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -30,7 +30,7 @@
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/icon.png"
     },
     "plugins": [
       "expo-router",
