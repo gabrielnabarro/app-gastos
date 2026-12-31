@@ -116,6 +116,9 @@ const normalizeCategoryName = (name: string) =>
     .trim()
     .toLowerCase();
 
+const parseAmount = (value: string) =>
+  parseFloat(value.replace(/\./g, "").replace(",", "."));
+
 export default function GastosScreen() {
   const { width } = useWindowDimensions();
   const fabRightOffset =
@@ -534,7 +537,8 @@ export default function GastosScreen() {
   const showCardFields = paymentMethod === CREDIT_METHOD_ID;
 
   const agregarGasto = async () => {
-    if (!description || !amount) {
+    const monto = parseAmount(amount);
+    if (!description || !amount || !Number.isFinite(monto) || monto <= 0) {
       showAlert(
         "Datos incompletos",
         "Por favor completa la descripción y el monto.",
@@ -566,7 +570,7 @@ export default function GastosScreen() {
       if (editingExpenseId) {
         const gastoEditado = {
           description,
-          amount: parseFloat(amount),
+          amount: monto,
           date: fechaDB,
           category_id: selectedCategoryId || null,
           payment_method: paymentMethod || null,
@@ -602,7 +606,7 @@ export default function GastosScreen() {
       const nuevaTransaccion = {
         user_id: user.id,
         description,
-        amount: parseFloat(amount),
+        amount: monto,
         date: fechaDB,
         category_id: selectedCategoryId || null,
         payment_method_id: null,

@@ -97,6 +97,8 @@ export default function ModalNuevoGasto({
     brandOptions.push(cardBrand);
   }
   const { height } = useWindowDimensions();
+  const montoNumerico =
+    parseFloat(amount.replace(/\./g, "").replace(",", ".")) || 0;
 
   return (
     <Modal
@@ -156,10 +158,23 @@ export default function ModalNuevoGasto({
                 style={styles.input}
                 placeholder="Monto (ej. 15000)"
                 placeholderTextColor="#94A3B8"
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 autoFocus={!!fixedLabel}
                 value={amount}
-                onChangeText={setAmount}
+                onChangeText={(text) => {
+                  const limpio = text.replace(/[^0-9,.]/g, "");
+                  const separador = limpio.search(/[,.]/);
+                  if (separador === -1) {
+                    setAmount(limpio);
+                    return;
+                  }
+                  const entero = limpio.slice(0, separador).replace(/[,.]/g, "");
+                  const decimal = limpio
+                    .slice(separador + 1)
+                    .replace(/[,.]/g, "")
+                    .slice(0, 2);
+                  setAmount(`${entero},${decimal}`);
+                }}
                 returnKeyType="done"
                 onSubmitEditing={onSave}
               />
@@ -170,7 +185,7 @@ export default function ModalNuevoGasto({
                   <input
                     type="date"
                     value={toLocalISODate(date)}
-                    max={toLocalISODate(new Date())}
+                    max={fixedLabel ? undefined : toLocalISODate(new Date())}
                     onChange={(e) => {
                       const val = e.target.value;
                       if (val) {
@@ -211,7 +226,7 @@ export default function ModalNuevoGasto({
                       value={date}
                       mode="date"
                       display="default"
-                      maximumDate={new Date()}
+                      maximumDate={fixedLabel ? undefined : new Date()}
                       onChange={(event, selectedDate) => {
                         setShowDatePicker(Platform.OS === "ios");
                         if (event.type === "set" && selectedDate) {
@@ -375,10 +390,10 @@ export default function ModalNuevoGasto({
                       ))}
                     </View>
                   </View>
-                  {installments > 1 && parseFloat(amount) > 0 ? (
+                  {installments > 1 && montoNumerico > 0 ? (
                     <Text style={styles.installmentsHint}>
                       {installments} cuotas de $
-                      {(parseFloat(amount) / installments).toLocaleString(
+                      {(montoNumerico / installments).toLocaleString(
                         "es-AR",
                         { maximumFractionDigits: 2 },
                       )}
