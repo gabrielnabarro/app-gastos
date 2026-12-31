@@ -142,6 +142,10 @@ export default function GastosScreen() {
   const [modalEliminarVisible, setModalEliminarVisible] = useState(false);
 
   const [gastoAEliminar, setGastoAEliminar] = useState<string | null>(null);
+  const [gastoFijoAEliminar, setGastoFijoAEliminar] = useState<{
+    id: string;
+    description: string;
+  } | null>(null);
   const [gastoSeleccionado, setGastoSeleccionado] =
     useState<Transaction | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -881,6 +885,18 @@ export default function GastosScreen() {
 
   const quitarGastoFijo = async (id: string) => {
     try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { error: updateError } = await supabase
+        .from("transactions")
+        .update({ fixed_expense_id: null })
+        .eq("fixed_expense_id", id)
+        .eq("user_id", user.id);
+      if (updateError) throw updateError;
+
       const { error } = await supabase
         .from("fixed_expenses")
         .delete()
@@ -890,6 +906,16 @@ export default function GastosScreen() {
     } catch (error: any) {
       showAlert("No se pudo quitar el gasto fijo", error.message);
     }
+  };
+
+  const confirmarEliminarGastoFijo = (id: string, description: string) => {
+    setGastoFijoAEliminar({ id, description });
+  };
+
+  const ejecutarEliminacionGastoFijo = async () => {
+    if (!gastoFijoAEliminar) return;
+    await quitarGastoFijo(gastoFijoAEliminar.id);
+    setGastoFijoAEliminar(null);
   };
 
   const agregarGastosFijosSugeridos = async () => {
@@ -1023,6 +1049,7 @@ export default function GastosScreen() {
       onLoad={cargarGastoFijo}
       onOpenDetail={abrirDetalleGastoFijo}
       onManage={() => setModalFijosVisible(true)}
+      onDelete={confirmarEliminarGastoFijo}
       initialExpanded={Platform.OS !== "web"}
     />
   );
@@ -1684,7 +1711,11 @@ export default function GastosScreen() {
         }))}
         categorias={categoriasFormulario}
         onAdd={agregarGastoFijo}
-        onDelete={quitarGastoFijo}
+        onDelete={async (id) => {
+          const fijo = fixedExpenses.find((item) => item.id === id);
+          setModalFijosVisible(false);
+          if (fijo) confirmarEliminarGastoFijo(id, fijo.description);
+        }}
         onAddSuggested={agregarGastosFijosSugeridos}
       />
 
@@ -1699,6 +1730,20 @@ export default function GastosScreen() {
         visible={modalEliminarVisible}
         onClose={() => setModalEliminarVisible(false)}
         onConfirm={ejecutarEliminacion}
+      />
+
+      <ModalConfirmarEliminacion
+        visible={gastoFijoAEliminar !== null}
+        onClose={() => setGastoFijoAEliminar(null)}
+        onConfirm={ejecutarEliminacionGastoFijo}
+        title="Eliminar gasto fijo"
+        message={
+          gastoFijoAEliminar
+            ? `¿Querés eliminar "${gastoFijoAEliminar.description}"? Los gastos ya cargados se conservarán.`
+            : "¿Querés eliminar este gasto fijo?"
+        }
+        confirmLabel="Eliminar"
+        cancelLabel="Cancelar"
       />
     </SafeAreaView>
   );

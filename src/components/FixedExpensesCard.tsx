@@ -25,6 +25,7 @@ interface FixedExpensesCardProps {
   onOpenDetail: (transactionId: string) => void;
   onTogglePaid: (transactionId: string, paid: boolean) => void;
   onManage: () => void;
+  onDelete: (id: string, description: string) => void;
   initialExpanded?: boolean;
 }
 
@@ -40,6 +41,7 @@ export default function FixedExpensesCard({
   onOpenDetail,
   onTogglePaid,
   onManage,
+  onDelete,
   initialExpanded,
 }: FixedExpensesCardProps) {
   const sinCargar = items.filter((item) => item.loadedAmount === null).length;
@@ -191,15 +193,25 @@ export default function FixedExpensesCard({
                     </TouchableOpacity>
                   </View>
                 ) : (
-                  <TouchableOpacity
-                    style={styles.loadBtn}
-                    onPress={() => onLoad(item.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Cargar ${item.description}`}
-                  >
-                    <Text style={styles.loadBtnText}>Cargar</Text>
-                  </TouchableOpacity>
+                  <View style={styles.actions}>
+                    <TouchableOpacity
+                      style={styles.loadBtn}
+                      onPress={() => onLoad(item.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Cargar ${item.description}`}
+                    >
+                      <Text style={styles.loadBtnText}>Cargar</Text>
+                    </TouchableOpacity>
+                  </View>
                 )}
+                <TouchableOpacity
+                  style={styles.deleteBtn}
+                  onPress={() => onDelete(item.id, item.description)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Eliminar gasto fijo ${item.description}`}
+                >
+                  <Ionicons name="trash-outline" size={19} color="#F87171" />
+                </TouchableOpacity>
               </View>
             );
           })}
@@ -274,6 +286,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   loadBtnText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
+  actions: { flexDirection: "row", alignItems: "center" },
+  deleteBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#F8717112",
+  },
   manageBtn: {
     borderTopWidth: 1,
     borderTopColor: "#2A3445",
